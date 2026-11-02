@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createDatabase } from './index.js';
+import { createEmployeeRepository } from './employees.js';
+const url = new URL(process.env.DATABASE_URL ?? '');
+if (url.hostname !== '127.0.0.1' || url.pathname !== '/barbershop') throw new Error('Local demo required');
+const database = createDatabase(url.toString()); const client = await database.pool.connect();
+try {
+  await client.query('BEGIN');
+  const identity = await client.query('SELECT installation_id, environment FROM installation');
+  assert.equal(identity.rows[0].installation_id, process.env.INSTALLATION_ID); assert.equal(identity.rows[0].environment, 'demo');
+  const owner = (await client.query("SELECT id FROM staff_users WHERE role='owner' LIMIT 1")).rows[0].id;
+  const ids = (await client.query('SELECT id FROM services ORDER BY id LIMIT 3')).rows.map(row => row.id as string);
+  assert.equal(ids.length, 3);
+  const employees = createEmployeeRepository({ pool: client });
+  const input = { name: 'Transactional employee test', active: true, serviceIds: ids.slice(0, 2) };
+  const created = await employees.create(input, owner);
+  const changed = await employees.update(created.id, { ...input, serviceIds: ids.slice(1), version: 1 }, owner);
+  assert.equal(changed?.version, 2);
+  const stored = (await employees.list()).find(row => row.id === created.id)!;
+  assert.deepEqual(stored.serviceIds.sort(), ids.slice(1).sort());
+  assert.equal(await employees.update(created.id, { ...input, version: 1 }, owner), null);
+  await client.query('SAVEPOINT invalid_reference');
+  await assert.rejects(employees.update(created.id, { ...input, serviceIds: [randomUUID()], version: 2 }, owner), (error: unknown) => (error as { code: string }).code === '23503');
+  await client.query('ROLLBACK TO SAVEPOINT invalid_reference');
+  const unchanged = (await employees.list()).find(row => row.id === created.id)!;
+  assert.equal(unchanged.version, 2); assert.deepEqual(unchanged.serviceIds.sort(), ids.slice(1).sort());
+  await employees.update(created.id, { ...input, active: false, serviceIds: [], version: 2 }, owner);
+  const disabled = (await employees.list()).find(row => row.id === created.id)!;
+  assert.equal(disabled.active, false); assert.deepEqual(disabled.serviceIds, []);
+  assert.equal((await client.query('SELECT id FROM employees WHERE active AND id=$1', [created.id])).rowCount, 0);
+  const enabled = await employees.update(created.id, { ...input, version: 3 }, owner); assert.equal(enabled?.active, true);
+  const audit = await client.query('SELECT count(*)::int AS count FROM admin_audit WHERE entity_id=$1', [created.id]);assert.equal(audit.rows[0].count, 4);
+  await client.query('ROLLBACK');
+  assert.equal((await client.query('SELECT id FROM employees WHERE id=$1', [created.id])).rowCount, 0);
+  console.log('Employee database verification passed: creation, overlapping qualification replacement, empty assignments, invalid-reference atomic rollback, stale edits, activation and audit. All test records rolled back.');
+} finally { await client.query('ROLLBACK'); client.release(); await database.pool.end(); }

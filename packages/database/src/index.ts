@@ -24,3 +24,5 @@ export { hashPassword, verifyPassword } from './password.js';
 export { createAuthRepository, type AuthRepository } from './auth.js';
 
 export { createServiceRepository, type ServiceRepository } from './services.js';
+
+export { createEmployeeRepository, type EmployeeRepository } from './employees.js';

@@ -25,3 +25,12 @@ export const adminServiceSchema = serviceSchema.extend({ active: z.boolean(), ve
 export const serviceIdSchema = z.uuid();
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type AdminService = z.infer<typeof adminServiceSchema>;
+
+export const employeeInputSchema = z.object({
+  name: z.string().trim().min(1).max(120), active: z.boolean(),
+  serviceIds: z.array(z.uuid()).max(100).refine(ids => new Set(ids).size === ids.length, 'Duplicate services'),
+}).strict();
+export const employeeUpdateSchema = employeeInputSchema.extend({ version: z.number().int().positive() });
+export const adminEmployeeSchema = employeeSchema.extend({ active: z.boolean(), version: z.number().int().positive() });
+export type EmployeeInput = z.infer<typeof employeeInputSchema>;
+export type AdminEmployee = z.infer<typeof adminEmployeeSchema>;

@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-export async function proxyAdmin(request: NextRequest, path: string) {
+export async function proxyAdmin(request: NextRequest, path: string, bodyLimit = 4096) {
   const webOrigin = process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3000';
   const write = request.method !== 'GET';
   if (write && request.headers.get('origin') !== webOrigin) return Response.json({ message: 'Η ενέργεια δεν επιτρέπεται.' }, { status: 403 });
@@ -11,7 +11,7 @@ export async function proxyAdmin(request: NextRequest, path: string) {
       if (reader) while (true) {
         const chunk = await reader.read(); if (chunk.done) break;
         size += chunk.value.length;
-        if (size > 4096) { await reader.cancel(); return Response.json({ message: 'Το αίτημα είναι πολύ μεγάλο.' }, { status: 413 }); }
+        if (size > bodyLimit) { await reader.cancel(); return Response.json({ message: 'Το αίτημα είναι πολύ μεγάλο.' }, { status: 413 }); }
         chunks.push(chunk.value);
       }
       body = Buffer.concat(chunks).toString('utf8') || '{}';

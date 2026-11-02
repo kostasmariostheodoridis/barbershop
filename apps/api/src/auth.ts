@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository } from '@barbershop/database';
+import { employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -45,6 +45,38 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
       const service = await services.update(id.data, input.data, user.id);
       if (!service) return reply.code(409).send({ message: 'Η υπηρεσία άλλαξε ή δεν υπάρχει πλέον. Ανανέωσε τον κατάλογο πριν συνεχίσεις.' });
       return { service };
+    });
+  }
+  if (options.employees) {
+    const employees = options.employees;
+    app.get('/api/admin/employees', async (request, reply) => {
+      if (!await owner(request, reply)) return;
+      return { employees: await employees.list() };
+    });
+    const invalidReference = (error: unknown) => error && typeof error === 'object' && 'code' in error && error.code === '23503';
+    app.post('/api/admin/employees', { bodyLimit: 16384, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const input = employeeInputSchema.safeParse(request.body);
+      if (!input.success) return reply.code(400).send({ message: 'Έλεγξε το όνομα και τις επιλεγμένες υπηρεσίες.' });
+      try { return reply.code(201).send({ employee: await employees.create(input.data, user.id) }); }
+      catch (error) {
+        if (invalidReference(error)) return reply.code(400).send({ message: 'Κάποια υπηρεσία δεν υπάρχει πλέον. Ανανέωσε τον κατάλογο.' });
+        throw error;
+      }
+    });
+    app.patch('/api/admin/employees/:id', { bodyLimit: 16384, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const id = serviceIdSchema.safeParse((request.params as { id: string }).id);
+      const input = employeeUpdateSchema.safeParse(request.body);
+      if (!id.success || !input.success) return reply.code(400).send({ message: 'Μη έγκυρα στοιχεία εργαζομένου.' });
+      try {
+        const employee = await employees.update(id.data, input.data, user.id);
+        if (!employee) return reply.code(409).send({ message: 'Ο εργαζόμενος άλλαξε ή δεν υπάρχει πλέον. Φόρτωσε τη νεότερη έκδοση.' });
+        return { employee };
+      } catch (error) {
+        if (invalidReference(error)) return reply.code(400).send({ message: 'Κάποια υπηρεσία δεν υπάρχει πλέον. Ανανέωσε τον κατάλογο.' });
+        throw error;
+      }
     });
   }
   app.post('/api/auth/login', { bodyLimit: 4096, onRequest: sameOrigin, config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } }, async (request, reply) => {
