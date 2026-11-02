@@ -19,3 +19,6 @@ export function createCatalogRepository(database: Database) {
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
   };
 }
+
+export { hashPassword, verifyPassword } from './password.js';
+export { createAuthRepository, type AuthRepository } from './auth.js';

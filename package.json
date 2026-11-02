@@ -22,7 +22,8 @@
     "infra:check": "node scripts/infra.mjs check",
     "db:migrate": "node --env-file=.env --import tsx packages/database/src/manage.ts migrate",
     "db:seed": "node --env-file=.env --import tsx packages/database/src/manage.ts seed",
-    "db:verify": "node --env-file=.env --import tsx packages/database/src/manage.ts verify"
+    "db:verify": "node --env-file=.env --import tsx packages/database/src/manage.ts verify",
+    "auth:init": "node --env-file=.env --import tsx packages/database/src/manage.ts owner"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

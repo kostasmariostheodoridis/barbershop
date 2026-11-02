@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { randomBytes, createHash } from 'node:crypto';
+import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { createDatabase, createCatalogRepository } from './index.js';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { hashPassword, createDatabase, createCatalogRepository } from './index.js';
 const action = process.argv[2];
-if (!['migrate', 'seed', 'verify'].includes(action ?? '')) throw new Error('Expected migrate, seed or verify.');
+if (!['migrate', 'seed', 'verify', 'owner'].includes(action ?? '')) throw new Error('Expected migrate, seed or verify.');
 const url = new URL(process.env.DATABASE_URL ?? '');
 const installationId = process.env.INSTALLATION_ID;
 // These commands deliberately operate only against this local demo environment.
@@ -51,6 +53,19 @@ try {
       }
       await client.query("INSERT INTO employees (name, display_order) VALUES ('Νίκος — δοκιμαστικός κουρέας', 0), ('Γιώργος — δοκιμαστικός κουρέας', 1)");
       await client.query('INSERT INTO employee_services (employee_id, service_id) SELECT e.id, s.id FROM employees e CROSS JOIN services s');
+    }
+  }
+  if (action === 'owner') {
+    const existing = await client.query("SELECT id FROM staff_users WHERE role = 'owner'");
+    if (existing.rowCount) console.log('Existing owner preserved. No credentials changed.');
+    else {
+      const password = randomBytes(24).toString('base64url');
+      const hash = await hashPassword(password);
+      const dir = join(homedir(), 'Library', 'Application Support', 'Barbershop-Master', installationId);
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      await writeFile(`${dir}/owner-credentials.txt`, `Local demo only\nUsername: owner\nPassword: ${password}\n`, { flag: 'wx', mode: 0o600 });
+      await client.query("INSERT INTO staff_users(username, password_hash, role) VALUES ('owner', $1, 'owner')", [hash]);
+      console.log('Initial owner created. Read owner-credentials.txt in the private Application Support folder; do not share it.');
     }
   }
   await client.query('COMMIT');

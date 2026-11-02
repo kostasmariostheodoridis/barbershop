@@ -17,3 +17,5 @@ uploads/
 
 .npm-cache/
 *.tsbuildinfo
+
+.local/
