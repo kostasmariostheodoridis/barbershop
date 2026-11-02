@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type AuthRepository } from '@barbershop/database';
+import { serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -18,6 +18,35 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
   const sameOrigin = async (request: FastifyRequest, reply: FastifyReply) => {
     if (request.headers.origin !== options.webOrigin) return reply.code(403).send({ message: 'Η ενέργεια δεν επιτρέπεται.' });
   };
+  async function owner(request: FastifyRequest, reply: FastifyReply) {
+    reply.header('Cache-Control', 'no-store');
+    const user = await currentUser(request);
+    if (!user) { reply.code(401).send({ message: 'Απαιτείται σύνδεση.' }); return null; }
+    if (user.role !== 'owner') { reply.code(403).send({ message: 'Απαιτούνται δικαιώματα ιδιοκτήτη.' }); return null; }
+    return user;
+  }
+  if (options.services) {
+    const services = options.services;
+    app.get('/api/admin/services', async (request, reply) => {
+      if (!await owner(request, reply)) return;
+      return { services: await services.list() };
+    });
+    app.post('/api/admin/services', { bodyLimit: 4096, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const input = serviceInputSchema.safeParse(request.body);
+      if (!input.success) return reply.code(400).send({ message: 'Έλεγξε το όνομα, τη διάρκεια και την τιμή.' });
+      return reply.code(201).send({ service: await services.create(input.data, user.id) });
+    });
+    app.patch('/api/admin/services/:id', { bodyLimit: 4096, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const id = serviceIdSchema.safeParse((request.params as { id: string }).id);
+      const input = serviceUpdateSchema.safeParse(request.body);
+      if (!id.success || !input.success) return reply.code(400).send({ message: 'Μη έγκυρα στοιχεία υπηρεσίας.' });
+      const service = await services.update(id.data, input.data, user.id);
+      if (!service) return reply.code(409).send({ message: 'Η υπηρεσία άλλαξε ή δεν υπάρχει πλέον. Ανανέωσε τον κατάλογο πριν συνεχίσεις.' });
+      return { service };
+    });
+  }
   app.post('/api/auth/login', { bodyLimit: 4096, onRequest: sameOrigin, config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const input = loginSchema.safeParse(request.body);

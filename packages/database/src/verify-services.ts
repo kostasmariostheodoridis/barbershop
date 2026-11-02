@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { createDatabase } from './index.js';
+import { createServiceRepository } from './services.js';
+const url = new URL(process.env.DATABASE_URL ?? '');
+if (url.hostname !== '127.0.0.1' || url.pathname !== '/barbershop') throw new Error('Local demo required');
+const database = createDatabase(url.toString());
+const client = await database.pool.connect();
+let id: string | undefined;
+try {
+  await client.query('BEGIN');
+  const identity = await client.query('SELECT installation_id, environment FROM installation');
+  assert.equal(identity.rows[0].installation_id, process.env.INSTALLATION_ID);
+  assert.equal(identity.rows[0].environment, 'demo');
+  const owner = await client.query("SELECT id FROM staff_users WHERE role='owner' LIMIT 1");
+  assert.ok(owner.rows[0]);
+  const services = createServiceRepository({ pool: client });
+  const input = { name: 'Transactional verification only', durationMinutes: 20, priceCents: 1250, active: true };
+  const created = await services.create(input, owner.rows[0].id); id = created.id;
+  assert.equal(created.priceCents, 1250);
+  assert.ok((await services.list()).find(row => row.id === id));
+  const changed = await services.update(id, { ...input, active: false, version: 1 }, owner.rows[0].id);
+  assert.equal(changed?.version, 2);
+  assert.equal(changed?.active, false);
+  assert.equal(await services.update(id, { ...input, version: 1 }, owner.rows[0].id), null);
+  const enabled = await services.update(id, { ...input, version: 2 }, owner.rows[0].id);
+  assert.equal(enabled?.active, true);
+  const audit = await client.query('SELECT count(*)::int AS count FROM admin_audit WHERE entity_id=$1', [id]);
+  assert.equal(audit.rows[0].count, 3);
+  await client.query('ROLLBACK');
+  const remaining = await client.query('SELECT count(*)::int AS count FROM services WHERE id=$1', [id]);
+  assert.equal(remaining.rows[0].count, 0);
+  console.log('Database service management verified: create, edit, activation, stale version rejection and atomic audit; all test records rolled back.');
+} finally { await client.query('ROLLBACK'); client.release(); await database.pool.end(); }

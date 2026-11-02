@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { sessionUserSchema } from '@barbershop/contracts';
 import type { Metadata } from 'next';
 import LogoutButton from './logout-button';
+import ServiceManager from './service-manager';
 export const metadata: Metadata = { title: 'Διαχείριση | Κουρείο', robots: { index: false, follow: false } };
 export default async function AdminPage() {
   const token = (await cookies()).get('barbershop_session')?.value;
@@ -18,5 +19,5 @@ export default async function AdminPage() {
   if (!response.ok) return <main className="auth-page"><h1>Διαχείριση</h1><p role="status">Η υπηρεσία δεν είναι προσωρινά διαθέσιμη.</p></main>;
   const { user } = await response.json();
   const account = sessionUserSchema.parse(user);
-  return <main className="admin-page"><p className="eyebrow">ΧΩΡΟΣ ΙΔΙΟΚΤΗΤΗ</p><h1>Καλώς ήρθες, {account.username}.</h1><p className="intro">Έχεις συνδεθεί με ασφάλεια στη διαχείριση του κουρείου.</p><section className="admin-status"><h2>Ο χώρος σου ετοιμάζεται</h2><p>Η διαχείριση υπηρεσιών, εργαζομένων και ραντεβού θα προστεθεί στα επόμενα βήματα.</p></section><LogoutButton /></main>;
+  return <main className="admin-page"><p className="eyebrow">ΧΩΡΟΣ ΙΔΙΟΚΤΗΤΗ</p><h1>Καλώς ήρθες, {account.username}.</h1><p className="intro">Έχεις συνδεθεί με ασφάλεια στη διαχείριση του κουρείου.</p><ServiceManager /><LogoutButton /></main>;
 }

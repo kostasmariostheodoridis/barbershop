@@ -1,8 +1,8 @@
 import Fastify from 'fastify';
 import { registerAuth } from './auth.js';
-import type { AuthRepository } from '@barbershop/database';
+import type { AuthRepository, ServiceRepository } from '@barbershop/database';
 import { catalogSchema, type Catalog } from '@barbershop/contracts';
-export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean }) {
+export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository }) {
   const app = Fastify({ logger: { redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } });
   app.setErrorHandler((error, _request, reply) => {
     const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
