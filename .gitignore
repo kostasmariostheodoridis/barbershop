@@ -14,3 +14,6 @@ backups/
 uploads/
 *.dump
 *.sql.gz
+
+.npm-cache/
+*.tsbuildinfo
