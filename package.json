@@ -14,7 +14,12 @@
     "dev:api": "npm run dev --workspace @barbershop/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspace @barbershop/web"
+    "build": "npm run build --workspace @barbershop/web",
+    "infra:init": "node scripts/infra.mjs init",
+    "infra:up": "node scripts/infra.mjs up",
+    "infra:stop": "node scripts/infra.mjs stop",
+    "infra:status": "node scripts/infra.mjs status",
+    "infra:check": "node scripts/infra.mjs check"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

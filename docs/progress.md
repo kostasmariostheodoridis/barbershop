@@ -10,3 +10,6 @@
 
 ## Πρώτος λειτουργικός σκελετός
 Εγκαταστάθηκαν web/API εξαρτήσεις. Πέρασαν typecheck, API test, production build και npm audit χωρίς αναφερόμενες ευπάθειες. Επαληθεύτηκε η αρχική σελίδα στον browser και το /health μέσω HTTP. Δεν υλοποιήθηκαν ακόμη κρατήσεις.
+
+## Τοπική υποδομή
+Docker Compose με PostgreSQL 18.6 και Mailpit 1.27.4. Οι εικόνες κλειδώθηκαν με digest. Μοναδικό Compose project, μόνιμο named volume βάσης και ports μόνο στο loopback. Δημιουργήθηκαν infra:init/up/stop/status/check και οδηγίες. Επαληθεύτηκαν readiness, SQL, Mailpit HTTP και ασφαλής επανάληψη init χωρίς αντικατάσταση ρυθμίσεων. Η εφαρμογή δεν συνδέεται ακόμη με τη βάση.
