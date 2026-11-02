@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@barbershop/contracts": "^0.1.0",
     "@tailwindcss/postcss": "^4.3.4",
     "next": "^16.4.4",
     "react": "^19.3.1",

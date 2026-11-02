@@ -19,7 +19,10 @@
     "infra:up": "node scripts/infra.mjs up",
     "infra:stop": "node scripts/infra.mjs stop",
     "infra:status": "node scripts/infra.mjs status",
-    "infra:check": "node scripts/infra.mjs check"
+    "infra:check": "node scripts/infra.mjs check",
+    "db:migrate": "node --env-file=.env --import tsx packages/database/src/manage.ts migrate",
+    "db:seed": "node --env-file=.env --import tsx packages/database/src/manage.ts seed",
+    "db:verify": "node --env-file=.env --import tsx packages/database/src/manage.ts verify"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
