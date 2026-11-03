@@ -4,7 +4,7 @@ export function createScheduleRepository({ pool }: { pool: Pick<Database['pool']
   return {
     async list() {
       const result = await pool.query(`SELECT COALESCE(e.id::text, 'business') AS target, COALESCE(e.name, b.name) AS name,
-        COALESCE(e.active, true) AS active, ws.version, b.timezone,
+        COALESCE(e.active, true) AS active, ws.version, ws.configured, b.timezone,
         COALESCE(jsonb_agg(jsonb_build_object('weekday', p.weekday, 'kind', p.kind, 'startMinute', p.start_minute, 'endMinute', p.end_minute) ORDER BY p.weekday, p.start_minute, p.kind) FILTER (WHERE p.id IS NOT NULL), '[]'::jsonb) AS periods
         FROM weekly_schedules ws LEFT JOIN employees e ON e.id=ws.employee_id CROSS JOIN business_settings b
         LEFT JOIN weekly_schedule_periods p ON p.schedule_id=ws.id
@@ -15,7 +15,7 @@ export function createScheduleRepository({ pool }: { pool: Pick<Database['pool']
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const changed = await client.query('UPDATE weekly_schedules SET version=version+1 WHERE employee_id IS NOT DISTINCT FROM $1::uuid AND version=$2 RETURNING id, version', [target === 'business' ? null : target, input.version]);
+        const changed = await client.query('UPDATE weekly_schedules SET version=version+1, configured=true WHERE employee_id IS NOT DISTINCT FROM $1::uuid AND version=$2 RETURNING id, version', [target === 'business' ? null : target, input.version]);
         if (!changed.rowCount) { await client.query('ROLLBACK'); return null; }
         const row = changed.rows[0];
         await client.query('DELETE FROM weekly_schedule_periods WHERE schedule_id=$1', [row.id]);

@@ -28,3 +28,5 @@ export { createServiceRepository, type ServiceRepository } from './services.js';
 export { createEmployeeRepository, type EmployeeRepository } from './employees.js';
 
 export { createScheduleRepository, type ScheduleRepository } from './schedules.js';
+
+export { createExceptionRepository, type ExceptionRepository } from './exceptions.js';

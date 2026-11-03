@@ -49,8 +49,28 @@ export const weeklyPeriodsSchema = z.array(schedulePeriodSchema).max(56).superRe
 });
 export const scheduleTargetSchema = z.union([z.literal('business'), z.uuid()]);
 export const scheduleInputSchema = z.object({ version: z.number().int().positive(), periods: weeklyPeriodsSchema }).strict();
-export const weeklyScheduleSchema = z.object({ target: scheduleTargetSchema, name: z.string(), active: z.boolean(), version: z.number().int().positive(), periods: weeklyPeriodsSchema });
+export const weeklyScheduleSchema = z.object({ target: scheduleTargetSchema, name: z.string(), active: z.boolean(), configured: z.boolean().default(false), version: z.number().int().positive(), periods: weeklyPeriodsSchema });
 export const schedulesSchema = z.object({ timezone: z.string(), schedules: z.array(weeklyScheduleSchema) });
 export type SchedulePeriod = z.infer<typeof schedulePeriodSchema>;
 export type ScheduleInput = z.infer<typeof scheduleInputSchema>;
 export type WeeklySchedule = z.infer<typeof weeklyScheduleSchema>;
+
+const localDateSchema = z.iso.date().refine(value => !value.startsWith('0000-'), 'Invalid year');
+const exceptionFields = z.object({
+  target: scheduleTargetSchema, kind: z.enum(['holiday', 'leave', 'closure']),
+  startDate: localDateSchema, endDate: localDateSchema,
+  allDay: z.boolean(), startMinute: z.number().int().min(0).max(1439).nullable(), endMinute: z.number().int().min(1).max(1440).nullable(),
+  reason: z.string().trim().max(200), active: z.boolean(),
+}).strict();
+function validException(input: z.infer<typeof exceptionFields>, context: z.RefinementCtx) {
+  if (input.endDate < input.startDate) context.addIssue({ code: 'custom', message: 'Η λήξη πρέπει να είναι μετά την έναρξη.' });
+  if (input.kind === 'leave' && input.target === 'business') context.addIssue({ code: 'custom', message: 'Η άδεια αφορά συγκεκριμένο εργαζόμενο.' });
+  if (input.kind === 'holiday' && input.target !== 'business') context.addIssue({ code: 'custom', message: 'Η αργία αφορά το κουρείο.' });
+  if (input.allDay && (input.startMinute !== null || input.endMinute !== null)) context.addIssue({ code: 'custom', message: 'Η ολοήμερη εξαίρεση δεν έχει ώρες.' });
+  if (!input.allDay && (input.startDate !== input.endDate || input.startMinute === null || input.endMinute === null || input.endMinute <= input.startMinute)) context.addIssue({ code: 'custom', message: 'Οι συγκεκριμένες ώρες αφορούν μία ημέρα και η λήξη είναι μετά την έναρξη.' });
+}
+export const exceptionInputSchema = exceptionFields.superRefine(validException);
+export const exceptionUpdateSchema = exceptionFields.extend({ version: z.number().int().positive() }).superRefine(validException);
+export const calendarExceptionSchema = exceptionFields.extend({ id: z.uuid(), version: z.number().int().positive(), targetName: z.string() }).superRefine(validException);
+export type ExceptionInput = z.infer<typeof exceptionInputSchema>;
+export type CalendarException = z.infer<typeof calendarExceptionSchema>;

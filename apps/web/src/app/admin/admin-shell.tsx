@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { sessionUserSchema } from '@barbershop/contracts';
 import LogoutButton from './logout-button';
 import Link from 'next/link';
-export default async function AdminShell({ children, current }: { children: React.ReactNode; current: 'services' | 'employees' | 'schedules' }) {
+export default async function AdminShell({ children, current }: { children: React.ReactNode; current: 'services' | 'employees' | 'schedules' | 'exceptions' }) {
   const token = (await cookies()).get('barbershop_session')?.value;
   if (!token) redirect('/admin/login');
   let response;
@@ -17,5 +17,5 @@ export default async function AdminShell({ children, current }: { children: Reac
   if (!response.ok) return <main className="auth-page"><h1>Διαχείριση</h1><p role="status">Η υπηρεσία δεν είναι προσωρινά διαθέσιμη.</p></main>;
   const { user } = await response.json();
   const account = sessionUserSchema.parse(user);
-  return <main className="admin-page"><p className="eyebrow">ΧΩΡΟΣ ΙΔΙΟΚΤΗΤΗ</p><h1>Καλώς ήρθες, {account.username}.</h1><p className="intro">Έχεις συνδεθεί με ασφάλεια στη διαχείριση του κουρείου.</p><nav className="admin-section-nav" aria-label="Καρτέλες διαχείρισης">{[['services', 'Υπηρεσίες'], ['employees', 'Εργαζόμενοι'], ['schedules', 'Ωράρια']].map(([key, title]) => <Link key={key} href={`/admin/${key}`} aria-current={current === key ? 'page' : undefined}>{title}</Link>)}</nav>{children}<LogoutButton /></main>;
+  return <main className="admin-page"><p className="eyebrow">ΧΩΡΟΣ ΙΔΙΟΚΤΗΤΗ</p><h1>Καλώς ήρθες, {account.username}.</h1><p className="intro">Έχεις συνδεθεί με ασφάλεια στη διαχείριση του κουρείου.</p><nav className="admin-section-nav" aria-label="Καρτέλες διαχείρισης">{[['services', 'Υπηρεσίες'], ['employees', 'Εργαζόμενοι'], ['schedules', 'Ωράρια'], ['exceptions', 'Αργίες & άδειες']].map(([key, title]) => <Link key={key} href={`/admin/${key}`} aria-current={current === key ? 'page' : undefined}>{title}</Link>)}</nav>{children}<LogoutButton /></main>;
 }

@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository } from '@barbershop/database';
+import { exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -99,6 +99,32 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
         if (code === '23514' || code === '23P01') return reply.code(400).send({ message: 'Οι ώρες επικαλύπτονται ή το διάλειμμα είναι εκτός βάρδιας.' });
         throw error;
       }
+    });
+  }
+  if (options.exceptions) {
+    const exceptions = options.exceptions;
+    const invalidReference = (error: unknown) => error && typeof error === 'object' && 'code' in error && error.code === '23503';
+    app.get('/api/admin/exceptions', async (request, reply) => {
+      if (!await owner(request, reply)) return;
+      return { exceptions: await exceptions.list() };
+    });
+    app.post('/api/admin/exceptions', { bodyLimit: 4096, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const input = exceptionInputSchema.safeParse(request.body);
+      if (!input.success) return reply.code(400).send({ message: 'Έλεγξε τις ημερομηνίες, τις ώρες και τον εργαζόμενο.' });
+      try { return reply.code(201).send(await exceptions.create(input.data, user.id)); }
+      catch (error) { if (invalidReference(error)) return reply.code(400).send({ message: 'Ο εργαζόμενος δεν υπάρχει. Ανανέωσε τον κατάλογο.' }); throw error; }
+    });
+    app.patch('/api/admin/exceptions/:id', { bodyLimit: 4096, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const id = serviceIdSchema.safeParse((request.params as { id: string }).id);
+      const input = exceptionUpdateSchema.safeParse(request.body);
+      if (!id.success || !input.success) return reply.code(400).send({ message: 'Μη έγκυρα στοιχεία εξαίρεσης.' });
+      try {
+        const result = await exceptions.update(id.data, input.data, user.id);
+        if (!result) return reply.code(409).send({ message: 'Η εξαίρεση άλλαξε σε άλλη σελίδα. Φόρτωσε τη νεότερη έκδοση.' });
+        return result;
+      } catch (error) { if (invalidReference(error)) return reply.code(400).send({ message: 'Ο εργαζόμενος δεν υπάρχει. Ανανέωσε τον κατάλογο.' }); throw error; }
     });
   }
   app.post('/api/auth/login', { bodyLimit: 4096, onRequest: sameOrigin, config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } }, async (request, reply) => {

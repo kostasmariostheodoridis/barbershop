@@ -11,7 +11,7 @@ function fixture(role: 'owner' | 'employee' | null = 'owner') {
     async getSession() { return role ? { id: '00000000-0000-4000-8000-000000000001', username: 'test', role } : null; },
   };
   const schedules: ScheduleRepository = {
-    list: vi.fn(async () => ({ timezone: 'Europe/Athens', schedules: [{ target: 'business', name: 'Κουρείο', active: true, version: 1, periods: [] }] })),
+    list: vi.fn(async () => ({ timezone: 'Europe/Athens', schedules: [{ target: 'business', name: 'Κουρείο', active: true, configured: false, version: 1, periods: [] }] })),
     update: vi.fn(async (_target, input) => input.version === 1 ? { version: 2 } : null),
   };
   return { app: buildApp(undefined, { repository, schedules, webOrigin: headers.origin, secureCookies: false }), schedules };

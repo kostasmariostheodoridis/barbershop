@@ -18,6 +18,8 @@ export default function ScheduleManager() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = JSON.stringify(rows) !== baseline;
+  const selectedSchedule = schedules.find(schedule => schedule.target === target);
+  const selectedName = target === 'business' ? 'Κουρείο' : selectedSchedule?.name ?? 'Εργαζόμενος';
   function select(schedule: WeeklySchedule) {
     const draft = drafts(schedule.periods);
     setTarget(schedule.target); setVersion(schedule.version); setRows(draft); setBaseline(JSON.stringify(draft));
@@ -65,18 +67,19 @@ export default function ScheduleManager() {
       if (response.status === 401) { window.location.assign('/admin/login'); return; }
       const data = await response.json();
       if (!response.ok) { setError(data.message ?? 'Η αποθήκευση απέτυχε.'); return; }
-      await load(target); setNotice('Το εβδομαδιαίο ωράριο αποθηκεύτηκε.');
+      await load(target); setNotice(`Αποθηκεύτηκε το βασικό πρόγραμμα για: ${selectedName}. Θα φορτώνεται κάθε φορά που επιλέγεις το ίδιο όνομα.`);
     } catch { setError('Η αποθήκευση δεν επιβεβαιώθηκε. Φόρτωσε το αποθηκευμένο ωράριο πριν δοκιμάσεις ξανά.'); }
     finally { setPending(false); }
   }
   return <section className="service-manager" aria-labelledby="schedule-heading">
-    <h2 id="schedule-heading">Εβδομαδιαία ωράρια</h2>
+    <h2 id="schedule-heading">Βασικά εβδομαδιαία προγράμματα</h2>
     <p>Όρισε πρώτα το ωράριο του κουρείου και μετά κάθε εργαζομένου. Η μελλοντική διαθεσιμότητα θα περιορίζεται στις κοινές ώρες τους και θα εξαιρεί τα διαλείμματα.</p>
     <p className="field-hint">Ζώνη ώρας: {timezone || 'Φόρτωση…'}. Ημέρα χωρίς βάρδια σημαίνει κλειστά ή ημέρα ανάπαυσης. Για εργασία μετά τα μεσάνυχτα χρησιμοποίησε δύο ημέρες.</p>
     {loading && <p role="status">Φόρτωση ωραρίων…</p>}
     <form onSubmit={save} className="schedule-editor">
       <label htmlFor="schedule-target">Ποιανού το ωράριο θέλεις να αλλάξεις;</label>
       <select id="schedule-target" value={target} onChange={event => switchTarget(event.target.value)} disabled={pending || loading}>{schedules.map(schedule => <option key={schedule.target} value={schedule.target}>{schedule.target === 'business' ? `Κουρείο — ${schedule.name}` : `${schedule.name}${!schedule.active ? ' (ανενεργός)' : ''}`}</option>)}</select>
+      <div className="schedule-identity"><h3>Βασικό πρόγραμμα: {selectedName}</h3><p>{selectedSchedule?.configured ? 'Υπάρχει αποθηκευμένο βασικό πρόγραμμα. Φορτώνεται αυτόματα για αυτό το όνομα και ισχύει κάθε εβδομάδα μέχρι να το αλλάξεις.' : 'Δεν έχει αποθηκευτεί ακόμη βασικό πρόγραμμα για αυτό το όνομα. Συμπλήρωσε τις ώρες και πάτησε Αποθήκευση.'}</p><p>Για άδεια ή κλείσιμο σε συγκεκριμένη ημερομηνία χρησιμοποίησε την καρτέλα <a href="/admin/exceptions">Αργίες &amp; άδειες</a>. Το βασικό πρόγραμμα θα διατηρηθεί.</p></div>
       <div className="schedule-actions"><button type="button" className="secondary-button" disabled={pending || loading} onClick={example}>Χρήση ενδεικτικού ωραρίου</button><button type="button" className="secondary-button" disabled={pending || loading} onClick={() => { if (!dirty || window.confirm('Να φορτωθεί το αποθηκευμένο ωράριο και να απορριφθούν οι αλλαγές της φόρμας;')) { setError(''); setNotice(''); void load(target); } }}>Φόρτωση αποθηκευμένου ωραρίου</button></div>
       <div className="weekly-grid">{days.map((day, index) => {
         const weekday = index + 1; const entries = rows.filter(row => row.weekday === weekday);
@@ -88,7 +91,7 @@ export default function ScheduleManager() {
       })}</div>
       {error && <p role="alert" className="form-error">{error}</p>}{notice && <p role="status" className="form-success">{notice}</p>}
       {dirty && <p className="field-hint">Υπάρχουν μη αποθηκευμένες αλλαγές.</p>}
-      <button className="button" disabled={pending || loading || !schedules.length} type="submit">{pending ? 'Αποθήκευση…' : 'Αποθήκευση ωραρίου'}</button>
+      <button className="button" disabled={pending || loading || !schedules.length} type="submit">{pending ? 'Αποθήκευση…' : `Αποθήκευση για: ${selectedName}`}</button>
     </form>
   </section>;
 }

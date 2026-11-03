@@ -48,6 +48,17 @@ try {
   const fixture = await client.query("INSERT INTO employees(name) VALUES ('Temporary schedule test') RETURNING id");
   const employeeSchedule = (await repository.list()).schedules.find(s => s.target === fixture.rows[0].id)!;
   assert.deepEqual(employeeSchedule.periods, []);
+  assert.equal(employeeSchedule.configured, false);
+  const personalPeriods = [{ ...periods[0], weekday: 2, startMinute: 600, endMinute: 960 }, { ...periods[1], weekday: 2 }];
+  await repository.update(employeeSchedule.target, { version: employeeSchedule.version, periods: personalPeriods }, owner);
+  // A new repository read reloads the same saved base by employee identity, not UI state.
+  const reloaded = await createScheduleRepository({ pool }).list();
+  const personal = reloaded.schedules.find(s => s.target === employeeSchedule.target)!;
+  assert.equal(personal.configured, true); assert.deepEqual(personal.periods, personalPeriods);
+  for (const original of initial.schedules.filter(s => s.target !== 'business')) {
+    assert.deepEqual(reloaded.schedules.find(s => s.target === original.target), original);
+  }
+  assert.deepEqual(reloaded.schedules.find(s => s.target === 'business')!.periods, periods);
   const destination = (await client.query('SELECT id FROM weekly_schedules WHERE employee_id=$1', [fixture.rows[0].id])).rows[0].id;
   await client.query('SAVEPOINT move_work_test');
   await client.query("UPDATE weekly_schedule_periods SET schedule_id=$1 WHERE schedule_id=(SELECT id FROM weekly_schedules WHERE employee_id IS NULL) AND kind='work'", [destination]);
@@ -56,5 +67,5 @@ try {
   result = await repository.update('business', { version, periods: [] }, owner); assert.ok(result);
   assert.deepEqual((await repository.list()).schedules.find(s => s.target === 'business')!.periods, []);
   await client.query('ROLLBACK');
-  console.log('PostgreSQL weekly schedules verified: save, stale version, closed week, overlap exclusion, deferred break containment, cross-schedule move protection and automatic employee schedule. All changes rolled back.');
+  console.log('PostgreSQL weekly schedules verified: save, stale version, closed week, overlap exclusion, deferred break containment, cross-schedule move protection and automatic employee schedule, saved personal-base reloading and employee isolation. All changes rolled back.');
 } finally { await client.query('ROLLBACK'); client.release(); await database.pool.end(); }
