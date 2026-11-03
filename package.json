@@ -27,7 +27,8 @@
     "db:verify-services": "node --env-file=.env --import tsx packages/database/src/verify-services.ts",
     "db:verify-employees": "node --env-file=.env --import tsx packages/database/src/verify-employees.ts",
     "db:verify-schedules": "node --env-file=.env --import tsx packages/database/src/verify-schedules.ts",
-    "db:verify-exceptions": "node --env-file=.env --import tsx packages/database/src/verify-exceptions.ts"
+    "db:verify-exceptions": "node --env-file=.env --import tsx packages/database/src/verify-exceptions.ts",
+    "db:verify-availability": "node --env-file=.env --import tsx packages/database/src/verify-availability.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

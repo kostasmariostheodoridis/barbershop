@@ -74,3 +74,28 @@ export const exceptionUpdateSchema = exceptionFields.extend({ version: z.number(
 export const calendarExceptionSchema = exceptionFields.extend({ id: z.uuid(), version: z.number().int().positive(), targetName: z.string() }).superRefine(validException);
 export type ExceptionInput = z.infer<typeof exceptionInputSchema>;
 export type CalendarException = z.infer<typeof calendarExceptionSchema>;
+
+export function minuteLabel(value: number): string { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
+export function parseMinute(value: string): number {
+  return value === '24:00' ? 1440 : /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : -1;
+}
+export function timeChoices({ minimum = 0, maximum = 1439, current = '', windows }: { minimum?: number; maximum?: number; current?: string; windows?: { start: number; end: number }[] } = {}): string[] {
+  const values = new Set(Array.from({ length: 289 }, (_, index) => index * 5));
+  const existing = parseMinute(current); if (existing >= 0) values.add(existing);
+  for (const window of windows ?? []) values.add(window.start);
+  return [...values].filter(value => value >= minimum && value <= maximum && (!windows || windows.some(window => value >= window.start && value <= window.end))).sort((a,b) => a-b).map(minuteLabel);
+}
+
+export const bookingPolicySchema = z.object({
+  minimumNoticeMinutes: z.number().int().min(0).max(10080), horizonDays: z.number().int().min(1).max(365),
+  slotStepMinutes: z.number().int().min(1).max(60).refine(step => 60 % step === 0),
+  bufferBeforeMinutes: z.number().int().min(0).max(240), bufferAfterMinutes: z.number().int().min(0).max(240),
+});
+export const availabilityQuerySchema = z.object({ serviceId: z.uuid(), date: localDateSchema, employeeId: z.union([z.literal('any'), z.uuid()]).default('any') }).strict();
+export const availableSlotSchema = z.object({ startAt: z.iso.datetime(), endAt: z.iso.datetime(), label: z.string(), utcOffset: z.string(), employeeIds: z.array(z.uuid()).min(1) });
+export const availabilitySchema = z.object({ date: localDateSchema, timezone: z.string(), durationMinutes: z.number().int().positive(), slots: z.array(availableSlotSchema) });
+export const bookingContextSchema = z.object({ timezone: z.string(), today: localDateSchema, lastDate: localDateSchema, policy: bookingPolicySchema, services: z.array(serviceSchema), employees: z.array(employeeSchema) });
+export type BookingPolicy = z.infer<typeof bookingPolicySchema>;
+export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
+export type Availability = z.infer<typeof availabilitySchema>;
+export type BookingContext = z.infer<typeof bookingContextSchema>;

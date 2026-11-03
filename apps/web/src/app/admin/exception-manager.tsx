@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from 'react';
 import { calendarExceptionSchema, exceptionInputSchema, adminEmployeeSchema, type CalendarException, type AdminEmployee } from '@barbershop/contracts';
+import TimeSelect from '../../components/time-select';
 const kinds = { holiday: 'Αργία', leave: 'Άδεια', closure: 'Έκτακτο κλείσιμο' };
 const date = (value: string) => value.split('-').reverse().join('/');
 const time = (value: number | null) => value === null ? '' : `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
@@ -63,7 +64,7 @@ export default function ExceptionManager() {
       <label htmlFor="exception-start">Από ημερομηνία</label><input id="exception-start" type="date" value={form.startDate} disabled={pending} required onChange={event => setForm({ ...form, startDate: event.target.value, endDate: !form.allDay || !form.endDate || form.endDate === form.startDate ? event.target.value : form.endDate })} />
       <label htmlFor="exception-end">Έως ημερομηνία (συμπεριλαμβάνεται)</label><input id="exception-end" type="date" value={form.endDate} min={form.startDate} disabled={pending || !form.allDay} required onChange={event => setForm({ ...form, endDate: event.target.value })} />
       <label className="checkbox-label"><input type="checkbox" checked={form.allDay} disabled={pending} onChange={event => setForm({ ...form, allDay: event.target.checked, endDate: event.target.checked ? form.endDate : form.startDate })} />Ολόκληρη ημέρα / ημέρες</label>
-      {!form.allDay && <><p className="field-hint">Οι συγκεκριμένες ώρες αφορούν μία ημέρα, στην τοπική ζώνη ώρας του κουρείου.</p><label htmlFor="exception-from">Από ώρα (ΩΩ:ΛΛ)</label><input id="exception-from" value={form.start} placeholder="09:00" maxLength={5} disabled={pending} required onChange={event => setForm({ ...form, start: event.target.value })} /><label htmlFor="exception-until">Έως ώρα (ΩΩ:ΛΛ)</label><input id="exception-until" value={form.end} placeholder="18:00" maxLength={5} disabled={pending} required onChange={event => setForm({ ...form, end: event.target.value })} /></>}
+      {!form.allDay && <><p className="field-hint">Οι συγκεκριμένες ώρες αφορούν μία ημέρα, στην τοπική ζώνη ώρας του κουρείου.</p><label htmlFor="exception-from">Από ώρα (ΩΩ:ΛΛ)</label><TimeSelect id="exception-from" label="Από ώρα" value={form.start} disabled={pending} onChange={value => setForm({ ...form, start: value })} /><label htmlFor="exception-until">Έως ώρα (ΩΩ:ΛΛ)</label><TimeSelect id="exception-until" label="Έως ώρα" value={form.end} minimum={minute(form.start) + 1} maximum={1440} disabled={pending} onChange={value => setForm({ ...form, end: value })} /></>}
       <label htmlFor="exception-reason">Σημείωση (προαιρετική)</label><input id="exception-reason" maxLength={200} value={form.reason} disabled={pending} onChange={event => setForm({ ...form, reason: event.target.value })} />
       <label className="checkbox-label"><input type="checkbox" checked={form.active} disabled={pending} onChange={event => setForm({ ...form, active: event.target.checked })} />Ενεργή εξαίρεση</label>
       {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="form-success" role="status">{notice}</p>}

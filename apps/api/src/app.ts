@@ -1,14 +1,16 @@
 import Fastify from 'fastify';
 import { registerAuth } from './auth.js';
-import type { AuthRepository, ServiceRepository, EmployeeRepository, ScheduleRepository, ExceptionRepository } from '@barbershop/database';
+import { registerAvailability } from './availability.js';
+import type { AuthRepository, ServiceRepository, EmployeeRepository, ScheduleRepository, ExceptionRepository, AvailabilityRepository } from '@barbershop/database';
 import { catalogSchema, type Catalog } from '@barbershop/contracts';
-export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository }) {
+export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository }, availability?: AvailabilityRepository) {
   const app = Fastify({ logger: { redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } });
   app.setErrorHandler((error, _request, reply) => {
     const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
     const status = typeof code === 'number' && code >= 400 && code < 500 ? code : 503;
     reply.code(status).send({ message: status === 429 ? 'Πολλές προσπάθειες. Δοκίμασε ξανά αργότερα.' : 'Η ενέργεια δεν είναι προσωρινά διαθέσιμη.' });
   });
+  if (availability) app.register(async scope => registerAvailability(scope, availability));
   if (auth) app.register(async scope => registerAuth(scope, auth.repository, auth));
   app.get('/health', async () => ({ status: 'ok', service: 'barbershop-api' }));
   app.get('/api/public/catalog', async (_request, reply) => {
