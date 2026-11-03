@@ -34,3 +34,23 @@ export const employeeUpdateSchema = employeeInputSchema.extend({ version: z.numb
 export const adminEmployeeSchema = employeeSchema.extend({ active: z.boolean(), version: z.number().int().positive() });
 export type EmployeeInput = z.infer<typeof employeeInputSchema>;
 export type AdminEmployee = z.infer<typeof adminEmployeeSchema>;
+
+export const schedulePeriodSchema = z.object({
+  weekday: z.number().int().min(1).max(7), kind: z.enum(['work', 'break']),
+  startMinute: z.number().int().min(0).max(1439), endMinute: z.number().int().min(1).max(1440),
+}).strict();
+export const weeklyPeriodsSchema = z.array(schedulePeriodSchema).max(56).superRefine((periods, context) => {
+  for (let index = 0; index < periods.length; index++) {
+    const period = periods[index];
+    if (period.endMinute <= period.startMinute) context.addIssue({ code: 'custom', message: 'Η λήξη πρέπει να είναι μετά την έναρξη.', path: [index] });
+    if (periods.some((other, j) => j < index && other.weekday === period.weekday && other.kind === period.kind && period.startMinute < other.endMinute && other.startMinute < period.endMinute)) context.addIssue({ code: 'custom', message: 'Υπάρχουν επικαλυπτόμενες ώρες στην ίδια ημέρα.', path: [index] });
+    if (period.kind === 'break' && !periods.some(work => work.kind === 'work' && work.weekday === period.weekday && work.startMinute <= period.startMinute && work.endMinute >= period.endMinute)) context.addIssue({ code: 'custom', message: 'Κάθε διάλειμμα πρέπει να βρίσκεται μέσα σε μία βάρδια.', path: [index] });
+  }
+});
+export const scheduleTargetSchema = z.union([z.literal('business'), z.uuid()]);
+export const scheduleInputSchema = z.object({ version: z.number().int().positive(), periods: weeklyPeriodsSchema }).strict();
+export const weeklyScheduleSchema = z.object({ target: scheduleTargetSchema, name: z.string(), active: z.boolean(), version: z.number().int().positive(), periods: weeklyPeriodsSchema });
+export const schedulesSchema = z.object({ timezone: z.string(), schedules: z.array(weeklyScheduleSchema) });
+export type SchedulePeriod = z.infer<typeof schedulePeriodSchema>;
+export type ScheduleInput = z.infer<typeof scheduleInputSchema>;
+export type WeeklySchedule = z.infer<typeof weeklyScheduleSchema>;

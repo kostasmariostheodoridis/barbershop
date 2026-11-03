@@ -26,3 +26,5 @@ export { createAuthRepository, type AuthRepository } from './auth.js';
 export { createServiceRepository, type ServiceRepository } from './services.js';
 
 export { createEmployeeRepository, type EmployeeRepository } from './employees.js';
+
+export { createScheduleRepository, type ScheduleRepository } from './schedules.js';

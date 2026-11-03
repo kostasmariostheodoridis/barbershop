@@ -1,0 +1,94 @@
+"use client";
+import { useEffect, useState, type FormEvent } from 'react';
+import { schedulesSchema, scheduleInputSchema, type WeeklySchedule, type SchedulePeriod } from '@barbershop/contracts';
+const days = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή'];
+type Draft = { key: string; weekday: number; kind: 'work' | 'break'; start: string; end: string };
+const time = (value: number) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+const minute = (value: string) => value === '24:00' ? 1440 : /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : -1;
+const drafts = (periods: SchedulePeriod[]): Draft[] => periods.map((p, i) => ({ key: `loaded-${i}`, weekday: p.weekday, kind: p.kind, start: time(p.startMinute), end: time(p.endMinute) }));
+export default function ScheduleManager() {
+  const [schedules, setSchedules] = useState<WeeklySchedule[]>([]);
+  const [timezone, setTimezone] = useState('');
+  const [target, setTarget] = useState('business');
+  const [version, setVersion] = useState(1);
+  const [rows, setRows] = useState<Draft[]>([]);
+  const [baseline, setBaseline] = useState('[]');
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const dirty = JSON.stringify(rows) !== baseline;
+  function select(schedule: WeeklySchedule) {
+    const draft = drafts(schedule.periods);
+    setTarget(schedule.target); setVersion(schedule.version); setRows(draft); setBaseline(JSON.stringify(draft));
+  }
+  async function load(selected: string) {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/admin/schedules', { cache: 'no-store' });
+      if (response.status === 401) { window.location.assign('/admin/login'); return; }
+      if (!response.ok) throw new Error('Load failed');
+      const data = schedulesSchema.parse(await response.json());
+      setSchedules(data.schedules); setTimezone(data.timezone);
+      const schedule = data.schedules.find(s => s.target === selected) ?? data.schedules[0];
+      if (schedule) select(schedule);
+    } catch { setError('Τα ωράρια δεν φορτώθηκαν. Δοκίμασε ξανά.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load('business'); }, []);
+  function switchTarget(next: string) {
+    if (dirty && !window.confirm('Υπάρχουν μη αποθηκευμένες αλλαγές. Να αλλάξει το ωράριο χωρίς αποθήκευση;')) return;
+    const schedule = schedules.find(s => s.target === next); if (schedule) select(schedule);
+    setError(''); setNotice('');
+  }
+  function add(weekday: number, kind: 'work' | 'break') {
+    setRows(previous => [...previous, { key: crypto.randomUUID(), weekday, kind, start: kind === 'work' ? '09:00' : '13:00', end: kind === 'work' ? '18:00' : '13:30' }]);
+    setNotice('');
+  }
+  function change(key: string, field: 'start' | 'end', value: string) {
+    setRows(previous => previous.map(row => row.key === key ? { ...row, [field]: value } : row)); setNotice('');
+  }
+  function example() {
+    if (rows.length && !window.confirm('Να αντικατασταθούν οι ώρες της φόρμας με ενδεικτικό ωράριο; Η αλλαγή θα αποθηκευτεί μόνο αν πατήσεις Αποθήκευση.')) return;
+    const periods: SchedulePeriod[] = Array.from({ length: 6 }, (_, index) => ({ weekday: index + 1, kind: 'work', startMinute: 540, endMinute: index === 5 ? 900 : 1080 }));
+    if (target !== 'business') for (let day = 1; day <= 5; day++) periods.push({ weekday: day, kind: 'break', startMinute: 780, endMinute: 810 });
+    setRows(drafts(periods)); setError(''); setNotice('Το ενδεικτικό ωράριο φορτώθηκε στη φόρμα. Έλεγξέ το και πάτησε Αποθήκευση.');
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(''); setNotice('');
+    const input = scheduleInputSchema.safeParse({ version, periods: rows.map(row => ({ weekday: row.weekday, kind: row.kind, startMinute: minute(row.start), endMinute: minute(row.end) })) });
+    if (!input.success) { setError('Έλεγξε τις ώρες (ΩΩ:ΛΛ): η λήξη μετά την έναρξη, χωρίς επικαλύψεις, και κάθε διάλειμμα μέσα σε μία βάρδια.'); return; }
+    if (!rows.some(row => row.kind === 'work') && !window.confirm('Το εβδομαδιαίο ωράριο είναι εντελώς κλειστό. Να αποθηκευτεί;')) return;
+    setPending(true);
+    try {
+      const response = await fetch(`/api/admin/schedules/${target}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input.data) });
+      if (response.status === 401) { window.location.assign('/admin/login'); return; }
+      const data = await response.json();
+      if (!response.ok) { setError(data.message ?? 'Η αποθήκευση απέτυχε.'); return; }
+      await load(target); setNotice('Το εβδομαδιαίο ωράριο αποθηκεύτηκε.');
+    } catch { setError('Η αποθήκευση δεν επιβεβαιώθηκε. Φόρτωσε το αποθηκευμένο ωράριο πριν δοκιμάσεις ξανά.'); }
+    finally { setPending(false); }
+  }
+  return <section className="service-manager" aria-labelledby="schedule-heading">
+    <h2 id="schedule-heading">Εβδομαδιαία ωράρια</h2>
+    <p>Όρισε πρώτα το ωράριο του κουρείου και μετά κάθε εργαζομένου. Η μελλοντική διαθεσιμότητα θα περιορίζεται στις κοινές ώρες τους και θα εξαιρεί τα διαλείμματα.</p>
+    <p className="field-hint">Ζώνη ώρας: {timezone || 'Φόρτωση…'}. Ημέρα χωρίς βάρδια σημαίνει κλειστά ή ημέρα ανάπαυσης. Για εργασία μετά τα μεσάνυχτα χρησιμοποίησε δύο ημέρες.</p>
+    {loading && <p role="status">Φόρτωση ωραρίων…</p>}
+    <form onSubmit={save} className="schedule-editor">
+      <label htmlFor="schedule-target">Ποιανού το ωράριο θέλεις να αλλάξεις;</label>
+      <select id="schedule-target" value={target} onChange={event => switchTarget(event.target.value)} disabled={pending || loading}>{schedules.map(schedule => <option key={schedule.target} value={schedule.target}>{schedule.target === 'business' ? `Κουρείο — ${schedule.name}` : `${schedule.name}${!schedule.active ? ' (ανενεργός)' : ''}`}</option>)}</select>
+      <div className="schedule-actions"><button type="button" className="secondary-button" disabled={pending || loading} onClick={example}>Χρήση ενδεικτικού ωραρίου</button><button type="button" className="secondary-button" disabled={pending || loading} onClick={() => { if (!dirty || window.confirm('Να φορτωθεί το αποθηκευμένο ωράριο και να απορριφθούν οι αλλαγές της φόρμας;')) { setError(''); setNotice(''); void load(target); } }}>Φόρτωση αποθηκευμένου ωραρίου</button></div>
+      <div className="weekly-grid">{days.map((day, index) => {
+        const weekday = index + 1; const entries = rows.filter(row => row.weekday === weekday);
+        return <fieldset key={day} className="day-schedule" disabled={pending || loading}><legend>{day}</legend>
+          {!entries.some(row => row.kind === 'work') && <p className="field-hint">{target === 'business' ? 'Κλειστά' : 'Ημέρα ανάπαυσης'}</p>}
+          {entries.map(row => <div className="schedule-period" key={row.key}><span className={row.kind === 'work' ? 'status-active' : 'status-inactive'}>{row.kind === 'work' ? 'Βάρδια' : 'Διάλειμμα'}</span><label>Από<input aria-label={`${day} ${row.kind === 'work' ? 'βάρδια' : 'διάλειμμα'} έναρξη`} type="text" inputMode="numeric" placeholder="09:00" maxLength={5} value={row.start} onChange={event => change(row.key, 'start', event.target.value)} required /></label><label>Έως<input aria-label={`${day} ${row.kind === 'work' ? 'βάρδια' : 'διάλειμμα'} λήξη`} type="text" inputMode="numeric" placeholder="18:00" maxLength={5} value={row.end} onChange={event => change(row.key, 'end', event.target.value)} required /></label><button type="button" className="secondary-button" aria-label={`Αφαίρεση ${row.kind === 'work' ? 'βάρδιας' : 'διαλείμματος'} ${day}`} onClick={() => setRows(previous => previous.filter(value => value.key !== row.key))}>Αφαίρεση</button></div>)}
+          <div className="schedule-actions"><button type="button" className="secondary-button" disabled={rows.length >= 56} onClick={() => add(weekday, 'work')}>+ Βάρδια</button><button type="button" className="secondary-button" disabled={rows.length >= 56} onClick={() => add(weekday, 'break')}>+ Διάλειμμα</button></div>
+        </fieldset>;
+      })}</div>
+      {error && <p role="alert" className="form-error">{error}</p>}{notice && <p role="status" className="form-success">{notice}</p>}
+      {dirty && <p className="field-hint">Υπάρχουν μη αποθηκευμένες αλλαγές.</p>}
+      <button className="button" disabled={pending || loading || !schedules.length} type="submit">{pending ? 'Αποθήκευση…' : 'Αποθήκευση ωραρίου'}</button>
+    </form>
+  </section>;
+}

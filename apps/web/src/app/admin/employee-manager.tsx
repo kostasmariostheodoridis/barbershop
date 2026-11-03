@@ -67,7 +67,7 @@ export default function EmployeeManager() {
       </fieldset>
       {!form.serviceIds.length && <p className="field-hint">Χωρίς ανατεθειμένες υπηρεσίες, ο εργαζόμενος δεν θα μπορεί να δεχτεί online κρατήσεις όταν ενεργοποιηθεί η λειτουργία.</p>}
       <label className="checkbox-label"><input type="checkbox" checked={form.active} onChange={event => setForm({ ...form, active: event.target.checked })} disabled={pending} />Ενεργός εργαζόμενος</label>
-      <p className="field-hint">Εδώ δημιουργείται το προφίλ εργαζομένου. Η πρόσβαση με προσωπικό κωδικό και τα ωράρια θα προστεθούν σε επόμενο βήμα.</p>
+      <p className="field-hint">Εδώ δημιουργείται το προφίλ εργαζομένου. Το ωράριο ρυθμίζεται στην καρτέλα Ωράρια. Η πρόσβαση με προσωπικό κωδικό θα προστεθεί σε επόμενο βήμα.</p>
       {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="form-success" role="status">{notice}</p>}
       <button className="button" type="submit" disabled={pending || loading}>{pending ? 'Αποθήκευση…' : editing ? 'Αποθήκευση αλλαγών' : 'Προσθήκη εργαζομένου'}</button>
       {editing && <button type="button" className="secondary-button" disabled={pending} onClick={reset}>Ακύρωση επεξεργασίας</button>}

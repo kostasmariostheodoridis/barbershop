@@ -25,7 +25,8 @@
     "db:verify": "node --env-file=.env --import tsx packages/database/src/manage.ts verify",
     "auth:init": "node --env-file=.env --import tsx packages/database/src/manage.ts owner",
     "db:verify-services": "node --env-file=.env --import tsx packages/database/src/verify-services.ts",
-    "db:verify-employees": "node --env-file=.env --import tsx packages/database/src/verify-employees.ts"
+    "db:verify-employees": "node --env-file=.env --import tsx packages/database/src/verify-employees.ts",
+    "db:verify-schedules": "node --env-file=.env --import tsx packages/database/src/verify-schedules.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

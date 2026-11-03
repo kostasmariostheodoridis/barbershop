@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository } from '@barbershop/database';
+import { scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -75,6 +75,28 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
         return { employee };
       } catch (error) {
         if (invalidReference(error)) return reply.code(400).send({ message: 'Κάποια υπηρεσία δεν υπάρχει πλέον. Ανανέωσε τον κατάλογο.' });
+        throw error;
+      }
+    });
+  }
+  if (options.schedules) {
+    const schedules = options.schedules;
+    app.get('/api/admin/schedules', async (request, reply) => {
+      if (!await owner(request, reply)) return;
+      return schedules.list();
+    });
+    app.put('/api/admin/schedules/:target', { bodyLimit: 16384, onRequest: sameOrigin }, async (request, reply) => {
+      const user = await owner(request, reply); if (!user) return;
+      const target = scheduleTargetSchema.safeParse((request.params as { target: string }).target);
+      const input = scheduleInputSchema.safeParse(request.body);
+      if (!target.success || !input.success) return reply.code(400).send({ message: 'Έλεγξε τις ώρες: χωρίς επικαλύψεις και με διαλείμματα μέσα στις βάρδιες.' });
+      try {
+        const result = await schedules.update(target.data, input.data, user.id);
+        if (!result) return reply.code(409).send({ message: 'Το ωράριο άλλαξε σε άλλη σελίδα ή δεν υπάρχει πλέον. Φόρτωσε τη νεότερη έκδοση.' });
+        return result;
+      } catch (error) {
+        const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+        if (code === '23514' || code === '23P01') return reply.code(400).send({ message: 'Οι ώρες επικαλύπτονται ή το διάλειμμα είναι εκτός βάρδιας.' });
         throw error;
       }
     });
