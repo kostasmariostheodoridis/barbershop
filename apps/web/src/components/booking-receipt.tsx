@@ -1,0 +1,6 @@
+"use client";
+import type {BookingConfirmation} from '@barbershop/contracts';
+export default function BookingReceipt({booking,onNew,showManage=true}:{booking:BookingConfirmation;onNew?:()=>void;showManage?:boolean}){
+  const when=new Intl.DateTimeFormat('el-GR',{timeZone:booking.timezone,dateStyle:'full',timeStyle:'short'}).format(new Date(booking.startAt));
+  return <section className="booking-receipt" aria-labelledby="receipt-title"><p className="eyebrow">{booking.status==='cancelled'?'ΑΚΥΡΩΜΕΝΟ ΡΑΝΤΕΒΟΥ':'ΕΠΙΒΕΒΑΙΩΣΗ ΚΡΑΤΗΣΗΣ'}</p><h2 id="receipt-title">{booking.status==='cancelled'?'Το ραντεβού ακυρώθηκε.':'Το ραντεβού σου επιβεβαιώθηκε.'}</h2><p><strong>Κωδικός: {booking.reference}</strong></p><p>{booking.serviceName} · {booking.employeeName}</p><p>{when} · {booking.durationMinutes} λεπτά</p><p>{new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR'}).format(booking.priceCents/100)} · {booking.status==='cancelled'?'Αρχική τιμή υπηρεσίας':'Πληρωμή στο κουρείο'}</p>{showManage&&<a className="button" href={`/booking/manage#token=${booking.managementToken}`}>Διαχείριση ραντεβού</a>}<p className="field-hint">Κράτησε τον ιδιωτικό σύνδεσμο διαχείρισης. Δίνει πρόσβαση σε αυτό το ραντεβού.</p>{onNew&&<button className="secondary-button" type="button" onClick={onNew}>Νέο ραντεβού</button>}</section>;
+}

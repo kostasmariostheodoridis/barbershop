@@ -1,15 +1,17 @@
 import Fastify from 'fastify';
 import { registerAuth } from './auth.js';
 import { registerAvailability } from './availability.js';
-import type { AuthRepository, ServiceRepository, EmployeeRepository, ScheduleRepository, ExceptionRepository, AvailabilityRepository } from '@barbershop/database';
+import { registerBookings } from './bookings.js';
+import type { AuthRepository, ServiceRepository, EmployeeRepository, ScheduleRepository, ExceptionRepository, AvailabilityRepository, AppointmentRepository } from '@barbershop/database';
 import { catalogSchema, type Catalog } from '@barbershop/contracts';
-export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository }, availability?: AvailabilityRepository) {
+export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository }, availability?: AvailabilityRepository, bookings?: { repository: AppointmentRepository; webOrigin: string }) {
   const app = Fastify({ logger: { redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } });
   app.setErrorHandler((error, _request, reply) => {
     const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
     const status = typeof code === 'number' && code >= 400 && code < 500 ? code : 503;
     reply.code(status).send({ message: status === 429 ? 'Πολλές προσπάθειες. Δοκίμασε ξανά αργότερα.' : 'Η ενέργεια δεν είναι προσωρινά διαθέσιμη.' });
   });
+  if (bookings) app.register(async scope => registerBookings(scope, bookings.repository, bookings.webOrigin));
   if (availability) app.register(async scope => registerAvailability(scope, availability));
   if (auth) app.register(async scope => registerAuth(scope, auth.repository, auth));
   app.get('/health', async () => ({ status: 'ok', service: 'barbershop-api' }));

@@ -79,8 +79,9 @@ export function minuteLabel(value: number): string { return `${String(Math.floor
 export function parseMinute(value: string): number {
   return value === '24:00' ? 1440 : /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : -1;
 }
-export function timeChoices({ minimum = 0, maximum = 1439, current = '', windows }: { minimum?: number; maximum?: number; current?: string; windows?: { start: number; end: number }[] } = {}): string[] {
-  const values = new Set(Array.from({ length: 289 }, (_, index) => index * 5));
+export function timeChoices({ minimum = 420, maximum = 1320, current = '', windows }: { minimum?: number; maximum?: number; current?: string; windows?: { start: number; end: number }[] } = {}): string[] {
+  minimum = Math.max(420, minimum); maximum = Math.min(1320, maximum);
+  const values = new Set(Array.from({ length: 49 }, (_, index) => index * 30));
   const existing = parseMinute(current); if (existing >= 0) values.add(existing);
   for (const window of windows ?? []) values.add(window.start);
   return [...values].filter(value => value >= minimum && value <= maximum && (!windows || windows.some(window => value >= window.start && value <= window.end))).sort((a,b) => a-b).map(minuteLabel);
@@ -89,7 +90,7 @@ export function timeChoices({ minimum = 0, maximum = 1439, current = '', windows
 export const bookingPolicySchema = z.object({
   minimumNoticeMinutes: z.number().int().min(0).max(10080), horizonDays: z.number().int().min(1).max(365),
   slotStepMinutes: z.number().int().min(1).max(60).refine(step => 60 % step === 0),
-  bufferBeforeMinutes: z.number().int().min(0).max(240), bufferAfterMinutes: z.number().int().min(0).max(240),
+  bufferBeforeMinutes: z.number().int().min(0).max(240), bufferAfterMinutes: z.number().int().min(0).max(240), cancellationNoticeMinutes: z.number().int().min(0).max(10080).optional(),
 });
 export const availabilityQuerySchema = z.object({ serviceId: z.uuid(), date: localDateSchema, employeeId: z.union([z.literal('any'), z.uuid()]).default('any') }).strict();
 export const availableSlotSchema = z.object({ startAt: z.iso.datetime(), endAt: z.iso.datetime(), label: z.string(), utcOffset: z.string(), employeeIds: z.array(z.uuid()).min(1) });
@@ -99,3 +100,24 @@ export type BookingPolicy = z.infer<typeof bookingPolicySchema>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 export type Availability = z.infer<typeof availabilitySchema>;
 export type BookingContext = z.infer<typeof bookingContextSchema>;
+
+export const bookingInputSchema = z.object({
+  requestId: z.uuid(), serviceId: z.uuid(), employeeId: z.union([z.literal('any'), z.uuid()]), startAt: z.iso.datetime({ offset: true }),
+  expectedPriceCents: z.number().int().nonnegative(), expectedDurationMinutes: z.number().int().positive(),
+  customerName: z.string().trim().min(2).max(120),
+  telephone: z.string().trim().regex(/^\+?[0-9 ()-]{7,30}$/).transform(value => (value.startsWith('+') ? '+' : '') + value.replace(/\D/g,'' )).refine(value => value.replace('+','').length >= 7 && value.replace('+','').length <= 15),
+  email: z.union([z.email().max(254), z.literal('')]).default(''),
+}).strict();
+export const manualBookingInputSchema = bookingInputSchema.extend({ source: z.enum(['telephone', 'walk_in']) });
+export const appointmentStatusSchema = z.enum(['confirmed','cancelled','completed','no_show']);
+export const bookingConfirmationSchema = z.object({
+  id: z.uuid(), reference: z.string(), serviceName: z.string(), employeeName: z.string(), startAt: z.iso.datetime(), endAt: z.iso.datetime(),
+  durationMinutes: z.number().int().positive(), priceCents: z.number().int().nonnegative(), timezone: z.string(), status: appointmentStatusSchema,
+  managementToken: z.string().regex(/^[a-f0-9]{64}$/), canCancel: z.boolean(),
+});
+export const adminAppointmentSchema = bookingConfirmationSchema.omit({ managementToken: true, canCancel: true }).extend({ customerName: z.string(), telephone: z.string(), source: z.enum(['online','telephone','walk_in']) });
+export type BookingInput = z.infer<typeof bookingInputSchema>;
+export type BookingConfirmation = z.infer<typeof bookingConfirmationSchema>;
+export type AdminAppointment = z.infer<typeof adminAppointmentSchema>;
+
+export const appointmentDayQuerySchema = z.object({ date: localDateSchema }).strict();

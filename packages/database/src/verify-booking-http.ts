@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {createServer} from 'node:net';
+import {readFile,writeFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {buildApp} from '../../../apps/api/src/app.js';
+import {createDatabase,createAppointmentRepository,createAvailabilityRepository} from './index.js';
+const root=fileURLToPath(new URL('../../../',import.meta.url));
+const metadata=JSON.parse(await readFile(`${root}/.local/last-booking-test.json`,'utf8'));
+const name=metadata.database;if(typeof name!=='string'||!/^barbershop_test_[a-f0-9]{16}$/.test(name))throw new Error('Dedicated test database required');
+const url=new URL(process.env.DATABASE_URL??'');if(url.hostname!=='127.0.0.1'||url.pathname!=='/barbershop')throw new Error('Local master configuration required');url.pathname=`/${name}`;
+const database=createDatabase(url.toString());
+const freePort=()=>new Promise<number>((resolve,reject)=>{const server=createServer();server.on('error',reject);server.listen(0,'127.0.0.1',()=>{const address=server.address();if(!address||typeof address==='string')return reject(new Error('No port'));const port=address.port;server.close(()=>resolve(port));});});
+const port=await freePort(),origin=`http://127.0.0.1:${port}`;
+const appointments=createAppointmentRepository(database,'test-only-secret-with-at-least-thirty-two-characters');
+const availability=createAvailabilityRepository(database);const app=buildApp(undefined,undefined,availability,{repository:appointments,webOrigin:origin});
+const originalTypes=await readFile(`${root}/apps/web/next-env.d.ts`,'utf8');const originalConfig=await readFile(`${root}/apps/web/tsconfig.json`,'utf8');
+let child:ReturnType<typeof spawn>|undefined;
+try{
+ const sentinel=(await database.pool.query('SELECT name FROM business_settings WHERE singleton')).rows[0]?.name;if(sentinel!=='Fictional booking tests')throw new Error('Test database identity mismatch');
+ await database.pool.query('UPDATE business_settings SET cancellation_notice_minutes=0');
+ const address=await app.listen({port:0,host:'127.0.0.1'});
+ child=spawn(process.execPath,[`${root}/node_modules/next/dist/bin/next`,'dev','--webpack','--hostname','127.0.0.1','--port',String(port)],{cwd:`${root}/apps/web`,env:{...process.env,API_INTERNAL_URL:address,WEB_ORIGIN:origin,BARBERSHOP_HTTP_TEST:'1',NEXT_TELEMETRY_DISABLED:'1',WATCHPACK_POLLING:'true'},stdio:'ignore'});
+ let ready=false;for(let attempt=0;attempt<80;attempt++){try{const response=await fetch(`${origin}/booking`);if(response.status===200){ready=true;break;}}catch{}await new Promise(resolve=>setTimeout(resolve,250));}assert.ok(ready,'Isolated frontend did not start');
+ const context=await availability.context();const tomorrow=new Date(`${context.today}T00:00:00Z`);tomorrow.setUTCDate(tomorrow.getUTCDate()+2);const date=tomorrow.toISOString().slice(0,10);
+ const service=context.services[0],employee=context.employees[0];
+ const query=new URLSearchParams({serviceId:service.id,employeeId:employee.id,date});
+ const slots=await(await fetch(`${origin}/api/public/availability?${query}`)).json();assert.ok(slots.slots.length);
+ const input={requestId:randomUUID(),serviceId:service.id,employeeId:employee.id,startAt:slots.slots[0].startAt,expectedPriceCents:service.priceCents,expectedDurationMinutes:service.durationMinutes,customerName:'HTTP fictional customer',telephone:'6900000001',email:''};
+ const post=(path:string,body:unknown,token?:string)=>fetch(`${origin}${path}`,{method:'POST',headers:{'Content-Type':'application/json',origin,...(token?{authorization:`Bearer ${token}`}:{})},body:JSON.stringify(body)});
+ const created=await post('/api/public/bookings',input);assert.equal(created.status,201);const booking=await created.json();assert.equal(booking.status,'confirmed');
+ const retry=await(await post('/api/public/bookings',input)).json();assert.equal(retry.id,booking.id);
+ assert.equal((await post('/api/public/bookings',{...input,requestId:randomUUID()})).status,409);
+ const loaded=await fetch(`${origin}/api/public/appointment`,{headers:{authorization:`Bearer ${booking.managementToken}`}});assert.equal(loaded.status,200);assert.equal((await loaded.json()).reference,booking.reference);
+ assert.equal((await post('/api/public/appointment/cancel',{},booking.managementToken)).status,200);
+ const after=await(await fetch(`${origin}/api/public/availability?${query}`)).json();assert.ok(after.slots.some((slot:{startAt:string})=>slot.startAt===input.startAt));
+ console.log('Real isolated HTTP frontend → API → PostgreSQL flow passed: availability, create, idempotent retry, conflict, private receipt, cancellation and released slot. No master data changed.');
+}finally{
+ if(child){const exited=new Promise<void>(resolve=>child!.once('exit',()=>resolve()));if(child.exitCode===null){child.kill('SIGTERM');await exited;}}
+ await app.close();await database.pool.end();
+ await writeFile(`${root}/apps/web/next-env.d.ts`,originalTypes);await writeFile(`${root}/apps/web/tsconfig.json`,originalConfig);
+}

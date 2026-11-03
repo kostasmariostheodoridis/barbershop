@@ -1,10 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { createAvailabilityRepository, createExceptionRepository, createScheduleRepository, createEmployeeRepository, createServiceRepository, createAuthRepository, createDatabase, createCatalogRepository } from '@barbershop/database';
+import { createAppointmentRepository, createAvailabilityRepository, createExceptionRepository, createScheduleRepository, createEmployeeRepository, createServiceRepository, createAuthRepository, createDatabase, createCatalogRepository } from '@barbershop/database';
 import { buildApp } from './app.js';
 process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 if (!process.env.DATABASE_URL) throw new Error('Missing local database configuration.');
 const database = createDatabase(process.env.DATABASE_URL);
-const app = buildApp(createCatalogRepository(database), { repository: createAuthRepository(database), services: createServiceRepository(database), employees: createEmployeeRepository(database), schedules: createScheduleRepository(database), exceptions: createExceptionRepository(database), webOrigin: process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3000', secureCookies: process.env.NODE_ENV === 'production' }, createAvailabilityRepository(database));
+const appointments = createAppointmentRepository(database, process.env.SESSION_SECRET ?? '');
+const app = buildApp(createCatalogRepository(database), { repository: createAuthRepository(database), appointments, services: createServiceRepository(database), employees: createEmployeeRepository(database), schedules: createScheduleRepository(database), exceptions: createExceptionRepository(database), webOrigin: process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3000', secureCookies: process.env.NODE_ENV === 'production' }, createAvailabilityRepository(database), { repository: appointments, webOrigin: process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3000' });
 app.addHook('onClose', async () => { await database.pool.end(); });
 try {
   const identity = await database.pool.query('SELECT installation_id FROM installation WHERE singleton');

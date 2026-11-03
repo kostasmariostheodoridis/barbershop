@@ -32,3 +32,5 @@ export { createScheduleRepository, type ScheduleRepository } from './schedules.j
 export { createExceptionRepository, type ExceptionRepository } from './exceptions.js';
 
 export { createAvailabilityRepository, type AvailabilityRepository } from './availability.js';
+
+export { createAppointmentRepository, BookingFailure, type AppointmentRepository } from './appointments.js';

@@ -91,9 +91,9 @@ test('timezone is configurable and invalid service IDs are not treated as bookab
   expect(()=>calculateAvailability(s,{...query,serviceId:b},now)).toThrow('Η υπηρεσία δεν είναι διαθέσιμη.');
 });
 test('time dropdowns preserve existing precise values and enforce end and break limits', () => {
-  expect(timeChoices()).not.toContain('24:00');expect(timeChoices({maximum:1440})).toContain('24:00');
+  expect(timeChoices()).not.toContain('24:00');expect(timeChoices({maximum:1440})).not.toContain('24:00');expect(timeChoices()[0]).toBe('07:00');expect(timeChoices().at(-1)).toBe('22:00');expect(timeChoices()).toHaveLength(31);
   expect(timeChoices({current:'09:07'})).toContain('09:07');
-  const endings=timeChoices({minimum:541,maximum:600});expect(endings[0]).toBe('09:05');expect(endings.at(-1)).toBe('10:00');
+  const endings=timeChoices({minimum:541,maximum:600});expect(endings[0]).toBe('09:30');expect(endings.at(-1)).toBe('10:00');
   const breaks=timeChoices({windows:[{start:540,end:599},{start:780,end:809}]});
-  expect(breaks).toContain('09:00');expect(breaks).not.toContain('10:00');expect(breaks).not.toContain('12:00');expect(breaks).toContain('13:25');
+  expect(breaks).toContain('09:00');expect(breaks).not.toContain('10:00');expect(breaks).not.toContain('12:00');expect(breaks).toContain('13:00');expect(breaks).not.toContain('13:25');
 });

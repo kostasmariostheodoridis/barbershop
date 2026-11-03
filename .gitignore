@@ -19,3 +19,5 @@ uploads/
 *.tsbuildinfo
 
 .local/
+
+.next-test/

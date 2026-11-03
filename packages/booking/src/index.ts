@@ -71,3 +71,9 @@ export function calculateAvailability(state: BookingState, query: AvailabilityQu
   result.slots = [...grouped.values()].sort((a,b) => a.startAt.localeCompare(b.startAt));
   return result;
 }
+
+export function dateForInstant(instant: string, timezone: string): string { return Temporal.Instant.from(instant).toZonedDateTimeISO(timezone).toPlainDate().toString(); }
+export function canonicalInstant(instant: string): string { return Temporal.Instant.from(instant).toString(); }
+export function dayBounds(date: string, timezone: string): { startAt: string; endAt: string } {
+  const day=Temporal.PlainDate.from(date);return {startAt:day.toZonedDateTime(timezone).toInstant().toString(),endAt:day.add({days:1}).toZonedDateTime(timezone).toInstant().toString()};
+}
