@@ -41,7 +41,7 @@ Request UUID + fingerprint δίνουν idempotency: η ίδια υποβολή 
 Η ανάγνωση διαθεσιμότητας πλέον διαβάζει πραγματικά occupied appointment intervals. Η δημιουργία πελάτη, ραντεβού, snapshots και event ολοκληρώνεται ατομικά. Η υπάρχουσα τιμή των 16 ευρώ διατηρήθηκε.
 
 ## Επαλήθευση
-`npm test`: 45 tests για API, authentication, δικαιώματα, CSRF, rate limits, validation και engine/DST.
+`npm test`: 47 tests για API, authentication, δικαιώματα, CSRF, rate limits, validation και engine/DST.
 `npm run db:verify-bookings`: δημιουργεί ανεξάρτητη τοπική βάση barbershop_test_<random>, περνά όλα τα migrations, χρησιμοποιεί μόνο φανταστικά fixtures και ελέγχει ταυτόχρονα ίδια ώρα/κουρέα, online/manual σύγκρουση, any-barber assignment, idempotency, snapshots, ακύρωση και direct-SQL overlap rejection.
 `npm run db:verify-rescheduling`: μετά από φρέσκο db:verify-bookings χρησιμοποιεί αποκλειστικά τη δοκιμαστική βάση και ελέγχει μεταφορά, snapshots, σταθερό token, self-overlap, rollback σύγκρουσης, stale version, ταυτόχρονες αλλαγές, owner override και ακύρωση.
 `npm run test:booking-http`: χρησιμοποιεί μόνο την καταγεγραμμένη δοκιμαστική βάση, με sentinel check, ξεχωριστό API/frontend και .next-test artifacts, και ελέγχει πραγματικό HTTP frontend/API/database κύκλο, μαζί με προεπισκόπηση μεταφοράς, αλλαγή ώρας και idempotent επανάληψη. Δεν αλλάζει την κύρια DATABASE_URL. Οι προσωρινοί servers τερματίζονται μετά τον έλεγχο.
@@ -49,4 +49,6 @@ Request UUID + fingerprint δίνουν idempotency: η ίδια υποβολή 
 Οι δοκιμαστικές βάσεις παραμένουν με φανταστικά δεδομένα, ώστε να μη γίνεται αυτόματη καταστροφική διαγραφή. Καθαρισμός τους απαιτεί έλεγχο στόχου και ρητή έγκριση. Δεν αντιγράφονται ποτέ σε πελάτες.
 
 ## Επόμενα και όρια
-Υπενθυμίσεις 24 ωρών, production email provider, SSE, προσωπική πρόσβαση εργαζομένων, completed/no-show UI, εβδομαδιαία/μηνιαία προβολή και πλήρες customer/privacy management ακολουθούν. Αλλαγή ωραρίου ή εξαίρεσης δεν ακυρώνει/μετακινεί ήδη επιβεβαιωμένα ραντεβού· ο ιδιοκτήτης ενημερώνεται να ελέγξει το ημερολόγιο. Πριν από δημόσιο deployment απαιτούνται production hardening, verified proxy/rate-limit addressing και persistent distributed throttling όπου χρειάζεται. Όλα παραμένουν τοπικά χωρίς πραγματική αποστολή email ή online πληρωμές.
+Production email provider, SSE, προσωπική πρόσβαση εργαζομένων, completed/no-show UI, εβδομαδιαία/μηνιαία προβολή και πλήρες customer/privacy management ακολουθούν. Αλλαγή ωραρίου ή εξαίρεσης δεν ακυρώνει/μετακινεί ήδη επιβεβαιωμένα ραντεβού· ο ιδιοκτήτης ενημερώνεται να ελέγξει το ημερολόγιο. Πριν από δημόσιο deployment απαιτούνται production hardening, verified proxy/rate-limit addressing και persistent distributed throttling όπου χρειάζεται. Όλα παραμένουν τοπικά χωρίς πραγματική αποστολή email ή online πληρωμές.
+
+24-hour reminders are implemented; see the implemented-reminders section in notifications.md for scheduling, cancellation, short-notice behavior and validation.

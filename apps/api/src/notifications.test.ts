@@ -18,10 +18,21 @@ test('Mailpit transport and management origin reject remote or redirecting confi
 });
 test('worker records success, persists failures and never sends invalid payload',async()=>{
  const job={id:'1',leaseToken:'test',attempts:1,payload};
- const repository:NotificationRepository={claim:vi.fn(async()=>job),sent:vi.fn(async()=>{}),failed:vi.fn(async()=>{})};const send=vi.fn(async()=>{});
+ const repository:NotificationRepository={claim:vi.fn(async()=>job),deliverReminder:vi.fn(async(_job,send)=>{await send();return true;}),sent:vi.fn(async()=>{}),failed:vi.fn(async()=>{})};const send=vi.fn(async()=>{});
  const worker=createNotificationWorker(repository,send,secret,'http://127.0.0.1:3000');
  await worker.runOnce();expect(send).toHaveBeenCalledTimes(1);expect(repository.sent).toHaveBeenCalledWith(job);
  send.mockRejectedValueOnce(new Error('provider unavailable'));await worker.runOnce();expect(repository.failed).toHaveBeenCalledWith(job);
  vi.mocked(repository.claim).mockResolvedValueOnce({...job,payload:{}});await worker.runOnce();expect(send).toHaveBeenCalledTimes(2);
  vi.mocked(repository.claim).mockResolvedValueOnce(null);expect(await worker.runOnce()).toBe(false);await worker.stop();
+});
+test('reminder wording uses the appointment time without promising tomorrow after a delayed retry',()=>{
+ const mail=renderNotification({...payload,kind:'reminder'},'4',secret,'http://127.0.0.1:3000');
+ expect(mail.subject).toContain('Υπενθύμιση');expect(mail.text).toContain('Σου υπενθυμίζουμε');expect(mail.text).toContain('09:00');expect(mail.text).not.toContain('αύριο');expect(mail.text).toContain('/booking/manage#token=');
+});
+test('reminder delivery uses the repository guard and skips a superseded claim',async()=>{
+ const job={id:'5',leaseToken:'test',attempts:1,jobType:'reminder',payload:{...payload,kind:'reminder'}};
+ const repository:NotificationRepository={claim:vi.fn(async()=>job),deliverReminder:vi.fn(async()=>false),sent:vi.fn(async()=>{}),failed:vi.fn(async()=>{})};
+ const send=vi.fn(async()=>{});const worker=createNotificationWorker(repository,send,secret,'http://127.0.0.1:3000');
+ await worker.runOnce();expect(repository.deliverReminder).toHaveBeenCalledWith(job,expect.any(Function));expect(send).not.toHaveBeenCalled();expect(repository.sent).not.toHaveBeenCalled();expect(repository.failed).not.toHaveBeenCalled();
+ vi.mocked(repository.deliverReminder).mockImplementationOnce(async(_job,deliver)=>{await deliver();return true;});await worker.runOnce();expect(send).toHaveBeenCalledTimes(1);await worker.stop();
 });

@@ -27,10 +27,24 @@
 
 ## Έλεγχοι
 
-`npm test`: 45 tests συνολικά, με επιπλέον ελέγχους ελληνικών templates/ώρας, σταθερού token/Message-ID, αποκλεισμού απομακρυσμένων origins και καταγραφής επιτυχίας/αποτυχίας worker.
+`npm test`: 47 tests συνολικά, με επιπλέον ελέγχους ελληνικών templates/ώρας, σταθερού token/Message-ID, αποκλεισμού απομακρυσμένων origins και καταγραφής επιτυχίας/αποτυχίας worker.
 
 `npm run db:verify-bookings` και αμέσως μετά `npm run db:verify-notifications`: δημιουργούν/χρησιμοποιούν ανεξάρτητη φανταστική δοκιμαστική βάση. Ελέγχουν snapshots, transactional rollback, μοναδικά jobs, σειρά και παράλληλα claims, retry delay, lease recovery, stale acknowledgement, τελική αποτυχία και τρία πραγματικά τοπικά Mailpit μηνύματα με ίδιο token. Η κύρια βάση δεν δέχεται δοκιμαστικές κρατήσεις. Οι δοκιμαστικές βάσεις και τα μηνύματα παραμένουν χωρίς αυτόματη διαγραφή.
 
 ## Επόμενα
 
-Υπενθύμιση 24 ωρών με αναπρογραμματισμό όταν αλλάζει ή ακυρώνεται το ραντεβού, προαιρετικά μηνύματα επιχείρησης, owner UI παρακολούθησης/επανάληψης αποτυχημένων jobs και production provider ακολουθούν. Η παρούσα φάση καλύπτει τα τρία άμεσα γεγονότα του ραντεβού.
+Optional business messages, owner queue/retry UI and a production provider remain. The current implementation includes the three immediate appointment events and 24-hour reminders.
+
+## Implemented: 24-hour reminders
+
+The reminder feature is implemented. Each confirmed appointment with an email and more than 24 hours of advance notice receives one reminder job per appointment version, due at start_at minus 24 elapsed hours. The calculation remains exactly 86,400 seconds across DST changes. Migration 0012 also schedules existing eligible future appointments once, without replaying immediate event emails.
+
+Creation, rescheduling and cancellation update reminder jobs in the same booking transaction. Rescheduling cancels the previous pending/processing reminder and schedules the new version. Cancellation also cancels reminder retries. Jobs are retained with status cancelled for history. Appointments created or moved within 24 hours receive only their immediate confirmation/update, without a late reminder.
+
+Future reminders never block immediate event emails. A due reminder may be delivered after worker recovery only while the appointment remains in the future and its confirmed version still matches. Expired or superseded reminders are cancelled. The template states the actual appointment date/time and avoids promising that it is tomorrow.
+
+Before delivery, the repository validates the lease, appointment status, version and original start time. A shared appointment row lock remains held until Mailpit accepts the message. Concurrent rescheduling/cancellation therefore commits either before delivery, causing it to be skipped, or after delivery. A mutation may wait for the bounded provider call, subject to the existing database timeout; failure preserves the appointment. External delivery remains at least once, with the previously documented uncertain-acknowledgement duplicate risk.
+
+`npm run db:verify-reminders`, after a fresh `npm run db:verify-bookings` and optionally `npm run db:verify-notifications`, checks scheduling, exact 24 hours/DST, transactional rollback, failed moves, reschedule/replay, cancellation after claim, cancellation of retries, concurrent send/cancel with a verified lock wait, short-notice creation, movement into the 24-hour window, expiration and a real local Mailpit reminder. Only fictional test jobs have their due times advanced to avoid waiting 24 hours. No master appointments are changed.
+
+Current unit/API test total: 47. Remaining notification work: optional business messages, owner queue/retry UI and a production provider. Next platform milestone: live dashboard updates and reconnection synchronization.

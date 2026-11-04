@@ -61,3 +61,5 @@ npm run db:verify
 Πελάτης: /booking. Ιδιοκτήτης: /admin/appointments. Απαιτείται ενεργός κουρέας με ανατεθειμένη υπηρεσία και αποθηκευμένο βασικό ωράριο, μαζί με ωράριο κουρείου. Χρησιμοποίησε μόνο φανταστικά στοιχεία. Οι αργίες/άδειες και τα υπάρχοντα ραντεβού αφαιρούνται από τη διαθεσιμότητα. Ο ιδιωτικός σύνδεσμος επιβεβαίωσης επιτρέπει ακύρωση σύμφωνα με την πολιτική. Δες docs/appointments.md.
 
 Οι δοκιμαστικές ειδοποιήσεις επιβεβαίωσης, αλλαγής και ακύρωσης λειτουργούν αυτόματα όσο τρέχει το API. Χρησιμοποίησε φανταστική διεύθυνση email. Προβολή στο Mailpit και `npm run notifications:status` για μετρητές ουράς. Λεπτομέρειες στο notifications.md.
+
+24-hour reminders run in the same API worker. They require an email, a confirmed future appointment and more than 24 hours of advance notice when scheduled. Rescheduling/cancellation updates the reminder automatically.

@@ -31,6 +31,7 @@
     "db:verify-availability": "node --env-file=.env --import tsx packages/database/src/verify-availability.ts",
     "db:verify-bookings": "node --env-file=.env --import tsx packages/database/src/verify-bookings.ts",
     "notifications:status": "node --env-file=.env --import tsx packages/database/src/notification-status.ts",
+    "db:verify-reminders": "node --env-file=.env --import tsx packages/database/src/verify-reminders.ts",
     "db:verify-notifications": "node --env-file=.env --import tsx packages/database/src/verify-notifications.ts",
     "db:verify-rescheduling": "node --env-file=.env --import tsx packages/database/src/verify-rescheduling.ts",
     "test:booking-http": "node --env-file=.env --import tsx packages/database/src/verify-booking-http.ts",

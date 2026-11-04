@@ -7,9 +7,9 @@ export function renderNotification(payload:NotificationPayload,jobId:string,secr
  if(secret.length<32)throw new Error('Strong installation secret required');
  const origin=loopbackOrigin(webOrigin);
  const token=createHmac('sha256',secret).update(`${payload.appointmentId}:${payload.requestId}`).digest('hex');
- const title={created:'Επιβεβαίωση ραντεβού',rescheduled:'Αλλαγή ραντεβού',cancelled:'Ακύρωση ραντεβού'}[payload.kind];
+ const title={created:'Επιβεβαίωση ραντεβού',rescheduled:'Αλλαγή ραντεβού',cancelled:'Ακύρωση ραντεβού',reminder:'Υπενθύμιση ραντεβού'}[payload.kind];
  const when=(value:string)=>new Intl.DateTimeFormat('el-GR',{timeZone:payload.timezone,dateStyle:'full',timeStyle:'short',hourCycle:'h23'}).format(new Date(value));
- const lines=[`${payload.businessName} — ${title}`,`Γεια σου ${payload.customerName},`,payload.kind==='cancelled'?'Το ραντεβού σου ακυρώθηκε.':payload.kind==='rescheduled'?'Το ραντεβού σου μεταφέρθηκε στην παρακάτω ώρα.':'Το ραντεβού σου επιβεβαιώθηκε.',`Κωδικός: ${payload.reference}`,`Υπηρεσία: ${payload.serviceName}`,`Κουρέας: ${payload.employeeName}`,`Ημερομηνία και ώρα: ${when(payload.startAt)}`,`Διάρκεια: ${payload.durationMinutes} λεπτά`,`Τιμή υπηρεσίας: ${new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR'}).format(payload.priceCents/100)}`];
+ const lines=[`${payload.businessName} — ${title}`,`Γεια σου ${payload.customerName},`,payload.kind==='reminder'?'Σου υπενθυμίζουμε το προγραμματισμένο ραντεβού σου.':payload.kind==='cancelled'?'Το ραντεβού σου ακυρώθηκε.':payload.kind==='rescheduled'?'Το ραντεβού σου μεταφέρθηκε στην παρακάτω ώρα.':'Το ραντεβού σου επιβεβαιώθηκε.',`Κωδικός: ${payload.reference}`,`Υπηρεσία: ${payload.serviceName}`,`Κουρέας: ${payload.employeeName}`,`Ημερομηνία και ώρα: ${when(payload.startAt)}`,`Διάρκεια: ${payload.durationMinutes} λεπτά`,`Τιμή υπηρεσίας: ${new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR'}).format(payload.priceCents/100)}`];
  if(payload.kind==='rescheduled'&&payload.details.from)lines.push(`Προηγούμενη ώρα: ${when(payload.details.from.startAt)}`);
  if(payload.kind!=='cancelled')lines.push('Πληρωμή στο κουρείο.');
  lines.push('',`Ιδιωτικός σύνδεσμος διαχείρισης: ${origin}/booking/manage#token=${token}`,'Κράτησε τον σύνδεσμο ιδιωτικό. Δίνει πρόσβαση μόνο σε αυτό το ραντεβού.','','ΔΟΚΙΜΑΣΤΙΚΟ EMAIL — αποθηκεύεται μόνο τοπικά στο Mailpit.');
@@ -27,7 +27,8 @@ export function createMailpitTransport(origin:string):MailTransport{
 export function createNotificationWorker(repository:NotificationRepository,transport:MailTransport,secret:string,webOrigin:string,onError:()=>void=()=>{}){
  let stopped=false;let timer:ReturnType<typeof setTimeout>|undefined;let inFlight:Promise<void>|undefined;
  async function runOnce(){const job=await repository.claim();if(!job)return false;if(job.attempts>5){await repository.failed(job);return true;}try{
-  const payload=notificationPayloadSchema.parse(job.payload);await transport(renderNotification(payload,job.id,secret,webOrigin));await repository.sent(job);
+  const payload=notificationPayloadSchema.parse(job.payload);const send=()=>transport(renderNotification(payload,job.id,secret,webOrigin));
+  if(job.jobType==='reminder')await repository.deliverReminder(job,send);else{await send();await repository.sent(job);}
  }catch{await repository.failed(job);onError();}return true;}
  async function drain(){try{for(let count=0;count<20&&!stopped;count++)if(!await runOnce())break;}catch{onError();}}
  function tick(){if(stopped)return;inFlight=drain().finally(()=>{inFlight=undefined;if(!stopped){timer=setTimeout(tick,2000);timer.unref();}});}
