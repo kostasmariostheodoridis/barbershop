@@ -30,3 +30,7 @@ weekly_schedule_periods: ISO weekday 1–7, είδος work/break και λεπ�
 Η προεπισκόπηση /booking χρησιμοποιεί πλέον την τομή των ωρών κουρείου και εργαζομένου, αφαιρεί διαλείμματα/κλεισίματα και μετατρέπει τις τοπικές ώρες σε στιγμές με ελέγχους DST. Η δημιουργία ραντεβού υποστηρίζεται πλέον στη /booking. Οι εξαιρέσεις ημερομηνιών, άδειες και αργίες καταχωρίζονται πλέον στη /admin/exceptions. Δεν παρουσιάζεται ακόμη ο δημόσιος κατάλογος ως διαθέσιμο ημερολόγιο κρατήσεων.
 
 Το πρόγραμμα αποθηκεύεται ανά εργαζόμενο και φορτώνεται ξανά με την επιλογή του ονόματός του. Η ένδειξη configured ξεχωρίζει την πρώτη συμπλήρωση από ήδη αποθηκευμένο βασικό πρόγραμμα. Οι εξαιρέσεις δεν αλλάζουν τα βασικά προγράμματα.
+
+## Copying a saved business schedule
+Select an employee, use the Copy business schedule button, adjust shifts or breaks and Save for that employee. The copy is an independent snapshot, not a permanent synchronization. Unconfigured active employees are listed in an owner-only setup notice.
+The local master demo also provides `npm run demo:init-schedules`. It verifies the local demo installation identity and initializes only the two named fictional barbers when their schedules are empty, unconfigured and still at version 1. It refuses production installations and preserves configured schedules.

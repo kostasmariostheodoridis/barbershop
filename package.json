@@ -30,7 +30,8 @@
     "db:verify-exceptions": "node --env-file=.env --import tsx packages/database/src/verify-exceptions.ts",
     "db:verify-availability": "node --env-file=.env --import tsx packages/database/src/verify-availability.ts",
     "db:verify-bookings": "node --env-file=.env --import tsx packages/database/src/verify-bookings.ts",
-    "test:booking-http": "node --env-file=.env --import tsx packages/database/src/verify-booking-http.ts"
+    "test:booking-http": "node --env-file=.env --import tsx packages/database/src/verify-booking-http.ts",
+    "demo:init-schedules": "node --env-file=.env --import tsx packages/database/src/initialize-demo-schedules.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

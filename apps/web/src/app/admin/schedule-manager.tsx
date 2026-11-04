@@ -60,6 +60,13 @@ export default function ScheduleManager() {
     if (target !== 'business') for (let day = 1; day <= 5; day++) periods.push({ weekday: day, kind: 'break', startMinute: 780, endMinute: 810 });
     setRows(drafts(periods)); setError(''); setNotice('Το ενδεικτικό ωράριο φορτώθηκε στη φόρμα. Έλεγξέ το και πάτησε Αποθήκευση.');
   }
+  function copyBusiness() {
+    const business = schedules.find(schedule => schedule.target === 'business');
+    if (!business?.configured) { setError('Αποθήκευσε πρώτα το βασικό πρόγραμμα του κουρείου.'); return; }
+    if ((rows.length || selectedSchedule?.configured) && !window.confirm('Να αντικατασταθούν οι ώρες της φόρμας με το αποθηκευμένο ωράριο του κουρείου; Η αλλαγή θα ισχύσει μόνο όταν πατήσεις Αποθήκευση.')) return;
+    setRows(drafts(business.periods)); setError('');
+    setNotice(`Το ωράριο του κουρείου αντιγράφηκε στη φόρμα για: ${selectedName}. Πάτησε Αποθήκευση για να γίνει το δικό του βασικό πρόγραμμα.`);
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setNotice('');
     const input = scheduleInputSchema.safeParse({ version, periods: rows.map(row => ({ weekday: row.weekday, kind: row.kind, startMinute: minute(row.start), endMinute: minute(row.end) })) });
@@ -80,11 +87,12 @@ export default function ScheduleManager() {
     <p>Όρισε πρώτα το ωράριο του κουρείου και μετά κάθε εργαζομένου. Η διαθεσιμότητα περιορίζεται στις κοινές ώρες τους και εξαιρεί τα διαλείμματα.</p>
     <p className="field-hint">Ζώνη ώρας: {timezone || 'Φόρτωση…'}. Ημέρα χωρίς βάρδια σημαίνει κλειστά ή ημέρα ανάπαυσης. Για εργασία μετά τα μεσάνυχτα χρησιμοποίησε δύο ημέρες.</p>
     {loading && <p role="status">Φόρτωση ωραρίων…</p>}
+    {!loading && schedules.some(schedule => schedule.target !== 'business' && schedule.active && !schedule.configured) && <p className="form-error" role="status">Δεν έχει αποθηκευτεί ωράριο για: {schedules.filter(schedule => schedule.target !== 'business' && schedule.active && !schedule.configured).map(schedule => schedule.name).join(', ')}. Επίλεξε κάθε εργαζόμενο, χρησιμοποίησε Αντιγραφή ωραρίου κουρείου και πάτησε Αποθήκευση, ώστε να εμφανιστούν διαθέσιμες ώρες.</p>}
     <form onSubmit={save} className="schedule-editor">
       <label htmlFor="schedule-target">Ποιανού το ωράριο θέλεις να αλλάξεις;</label>
       <select id="schedule-target" value={target} onChange={event => switchTarget(event.target.value)} disabled={pending || loading}>{schedules.map(schedule => <option key={schedule.target} value={schedule.target}>{schedule.target === 'business' ? `Κουρείο — ${schedule.name}` : `${schedule.name}${!schedule.active ? ' (ανενεργός)' : ''}`}</option>)}</select>
       <div className="schedule-identity"><h3>Βασικό πρόγραμμα: {selectedName}</h3><p>{selectedSchedule?.configured ? 'Υπάρχει αποθηκευμένο βασικό πρόγραμμα. Φορτώνεται αυτόματα για αυτό το όνομα και ισχύει κάθε εβδομάδα μέχρι να το αλλάξεις.' : 'Δεν έχει αποθηκευτεί ακόμη βασικό πρόγραμμα για αυτό το όνομα. Συμπλήρωσε τις ώρες και πάτησε Αποθήκευση.'}</p><p>Για άδεια ή κλείσιμο σε συγκεκριμένη ημερομηνία χρησιμοποίησε την καρτέλα <a href="/admin/exceptions">Αργίες &amp; άδειες</a>. Το βασικό πρόγραμμα θα διατηρηθεί.</p></div>
-      <div className="schedule-actions"><button type="button" className="secondary-button" disabled={pending || loading} onClick={example}>Χρήση ενδεικτικού ωραρίου</button><button type="button" className="secondary-button" disabled={pending || loading} onClick={() => { if (!dirty || window.confirm('Να φορτωθεί το αποθηκευμένο ωράριο και να απορριφθούν οι αλλαγές της φόρμας;')) { setError(''); setNotice(''); void load(target); } }}>Φόρτωση αποθηκευμένου ωραρίου</button></div>
+      <div className="schedule-actions">{target !== 'business' && <button type="button" className="secondary-button" disabled={pending || loading || !schedules.find(schedule => schedule.target === 'business')?.configured} onClick={copyBusiness}>Αντιγραφή ωραρίου κουρείου</button>}<button type="button" className="secondary-button" disabled={pending || loading} onClick={example}>Χρήση ενδεικτικού ωραρίου</button><button type="button" className="secondary-button" disabled={pending || loading} onClick={() => { if (!dirty || window.confirm('Να φορτωθεί το αποθηκευμένο ωράριο και να απορριφθούν οι αλλαγές της φόρμας;')) { setError(''); setNotice(''); void load(target); } }}>Φόρτωση αποθηκευμένου ωραρίου</button></div>
       <div className="weekly-grid">{days.map((day, index) => {
         const weekday = index + 1; const entries = rows.filter(row => row.weekday === weekday);
         return <fieldset key={day} className="day-schedule" disabled={pending || loading}><legend>{day}</legend>
