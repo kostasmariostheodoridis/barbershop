@@ -36,3 +36,5 @@ export { createAvailabilityRepository, type AvailabilityRepository } from './ava
 export { createAppointmentRepository, BookingFailure, type AppointmentRepository } from './appointments.js';
 
 export {createNotificationRepository,notificationPayloadSchema,type NotificationPayload,type NotificationJob,type NotificationRepository} from './notifications.js';
+
+export {createLiveRepository,type LiveRepository} from './live.js';

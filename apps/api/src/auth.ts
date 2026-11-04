@@ -1,14 +1,15 @@
+import {registerLive} from './live.js';
 import { bookingError } from './bookings.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentDayQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
+import { hashPassword, verifyPassword, type LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -26,6 +27,7 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
     if (user.role !== 'owner') { reply.code(403).send({ message: 'Απαιτούνται δικαιώματα ιδιοκτήτη.' }); return null; }
     return user;
   }
+  if(options.live)registerLive(app,options.live,currentUser,options.webOrigin);
   if (options.services) {
     const services = options.services;
     app.get('/api/admin/services', async (request, reply) => {

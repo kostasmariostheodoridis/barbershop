@@ -63,3 +63,5 @@ npm run db:verify
 Οι δοκιμαστικές ειδοποιήσεις επιβεβαίωσης, αλλαγής και ακύρωσης λειτουργούν αυτόματα όσο τρέχει το API. Χρησιμοποίησε φανταστική διεύθυνση email. Προβολή στο Mailpit και `npm run notifications:status` για μετρητές ουράς. Λεπτομέρειες στο notifications.md.
 
 24-hour reminders run in the same API worker. They require an email, a confirmed future appointment and more than 24 hours of advance notice when scheduled. Rescheduling/cancellation updates the reminder automatically.
+
+The owner daily calendar uses automatic live updates while the API and web servers run. See live-calendar.md for reconnection, fallback and verification details.
