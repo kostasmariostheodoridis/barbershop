@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
-import { bookingInputSchema } from '@barbershop/contracts';
+import { bookingInputSchema, rescheduleQuerySchema, rescheduleInputSchema } from '@barbershop/contracts';
 import { BookingFailure, type AppointmentRepository } from '@barbershop/database';
 export function bookingError(error:unknown,reply:FastifyReply) {
   if(error instanceof BookingFailure)return reply.code(error.statusCode).send({message:error.message});
@@ -23,4 +23,15 @@ export async function registerBookings(app:FastifyInstance,repository:Appointmen
     reply.header('Cache-Control','no-store');const token=bearer(request);if(!token)return reply.code(404).send({message:'Ο σύνδεσμος δεν είναι έγκυρος.'});
     try{return await repository.cancel(token);}catch(error){return bookingError(error,reply);}
   });
+  app.get('/api/public/appointment/reschedule-options',{config:{rateLimit:{max:60,timeWindow:'1 minute'}}},async(request,reply)=>{
+    reply.header('Cache-Control','no-store');const token=bearer(request);if(!token)return reply.code(404).send({message:'Ο σύνδεσμος δεν είναι έγκυρος.'});
+    const query=rescheduleQuerySchema.safeParse(request.query);if(!query.success)return reply.code(400).send({message:'Επίλεξε έγκυρη ημέρα και κουρέα.'});
+    try{return await repository.rescheduleOptions(token,query.data);}catch(error){return bookingError(error,reply);}
+  });
+  app.post('/api/public/appointment/reschedule',{bodyLimit:1024,onRequest:origin,config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(request,reply)=>{
+    reply.header('Cache-Control','no-store');const token=bearer(request);if(!token)return reply.code(404).send({message:'Ο σύνδεσμος δεν είναι έγκυρος.'});
+    const input=rescheduleInputSchema.safeParse(request.body);if(!input.success)return reply.code(400).send({message:'Έλεγξε τη νέα ώρα και την έκδοση του ραντεβού.'});
+    try{return await repository.reschedule(token,input.data);}catch(error){return bookingError(error,reply);}
+  });
+
 }

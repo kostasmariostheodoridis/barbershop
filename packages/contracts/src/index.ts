@@ -111,13 +111,20 @@ export const bookingInputSchema = z.object({
 export const manualBookingInputSchema = bookingInputSchema.extend({ source: z.enum(['telephone', 'walk_in']) });
 export const appointmentStatusSchema = z.enum(['confirmed','cancelled','completed','no_show']);
 export const bookingConfirmationSchema = z.object({
-  id: z.uuid(), reference: z.string(), serviceName: z.string(), employeeName: z.string(), startAt: z.iso.datetime(), endAt: z.iso.datetime(),
+  id: z.uuid(), employeeId: z.uuid(), version: z.number().int().positive().default(1), reference: z.string(), serviceName: z.string(), employeeName: z.string(), startAt: z.iso.datetime(), endAt: z.iso.datetime(),
   durationMinutes: z.number().int().positive(), priceCents: z.number().int().nonnegative(), timezone: z.string(), status: appointmentStatusSchema,
-  managementToken: z.string().regex(/^[a-f0-9]{64}$/), canCancel: z.boolean(),
+  managementToken: z.string().regex(/^[a-f0-9]{64}$/), canCancel: z.boolean(), canReschedule: z.boolean(),
 });
-export const adminAppointmentSchema = bookingConfirmationSchema.omit({ managementToken: true, canCancel: true }).extend({ customerName: z.string(), telephone: z.string(), source: z.enum(['online','telephone','walk_in']) });
+export const adminAppointmentSchema = bookingConfirmationSchema.omit({ managementToken: true, canCancel: true, canReschedule: true }).extend({ customerName: z.string(), telephone: z.string(), source: z.enum(['online','telephone','walk_in']) });
 export type BookingInput = z.infer<typeof bookingInputSchema>;
 export type BookingConfirmation = z.infer<typeof bookingConfirmationSchema>;
 export type AdminAppointment = z.infer<typeof adminAppointmentSchema>;
 
 export const appointmentDayQuerySchema = z.object({ date: localDateSchema }).strict();
+
+export const rescheduleQuerySchema = z.object({ date: localDateSchema, employeeId: z.union([z.literal('any'),z.uuid()]) }).strict();
+export const rescheduleInputSchema = z.object({ requestId:z.uuid(), expectedVersion:z.number().int().positive(), employeeId:z.union([z.literal('any'),z.uuid()]), startAt:z.iso.datetime({offset:true}) }).strict();
+export const rescheduleOptionsSchema = z.object({ booking:bookingConfirmationSchema, today:localDateSchema, lastDate:localDateSchema, employees:z.array(employeeSchema), availability:availabilitySchema });
+export type RescheduleQuery = z.infer<typeof rescheduleQuerySchema>;
+export type RescheduleInput = z.infer<typeof rescheduleInputSchema>;
+export type RescheduleOptions = z.infer<typeof rescheduleOptionsSchema>;

@@ -1,15 +1,12 @@
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { BookingFailure, digest, iso, confirmation } from './appointment-utils.js';
+import { createReschedulingRepository } from './rescheduling.js';
+export { BookingFailure } from './appointment-utils.js';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { bookingConfirmationSchema, adminAppointmentSchema, availabilitySchema, type BookingInput, type AvailabilityQuery } from '@barbershop/contracts';
+import { adminAppointmentSchema, availabilitySchema, type BookingInput, type AvailabilityQuery } from '@barbershop/contracts';
 import { calculateAvailability, canonicalInstant, dateForInstant, dayBounds } from '@barbershop/booking';
 import { loadBookingState } from './availability.js';
 import type { Database } from './index.js';
-export class BookingFailure extends Error { constructor(public statusCode: number, message: string) { super(message); } }
-const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
-const iso=(value:unknown)=>canonicalInstant(value instanceof Date?value.toISOString():new Date(String(value)).toISOString());
-function confirmation(row:Record<string,unknown>,token:string) {
-  return bookingConfirmationSchema.parse({id:row.id,reference:row.reference,serviceName:row.service_name,employeeName:row.employee_name,startAt:iso(row.start_at),endAt:iso(row.end_at),durationMinutes:row.duration_minutes,priceCents:row.price_cents,timezone:row.timezone,status:row.status,managementToken:token,canCancel:row.status==='confirmed'&&Date.now()<Date.parse(iso(row.start_at))-Number(row.cancellation_notice_minutes)*60000});
-}
 export function createAppointmentRepository(database:Database,secret:string) {
   if(secret.length<32)throw new Error('A strong installation secret is required');
   const tokenFor=(row:Record<string,unknown>)=>createHmac('sha256',secret).update(`${row.id}:${row.request_id}`).digest('hex');
@@ -26,13 +23,14 @@ export function createAppointmentRepository(database:Database,secret:string) {
       const row=found.rows[0];if(!row)throw new BookingFailure(404,'Το ραντεβού δεν βρέθηκε.');
       if(row.status!=='cancelled') {
         if(row.status!=='confirmed'||(!actorId&&Date.now()>=Date.parse(iso(row.start_at))-row.cancellation_notice_minutes*60000))throw new BookingFailure(409,'Δεν επιτρέπεται πλέον ακύρωση από τον σύνδεσμο. Επικοινώνησε με το κουρείο.');
-        await client.query("UPDATE appointments SET status='cancelled' WHERE id=$1",[row.id]);
-        await client.query("INSERT INTO appointment_events(appointment_id,kind,actor_id) VALUES ($1,'cancelled',$2)",[row.id,actorId??null]);row.status='cancelled';
+        await client.query("UPDATE appointments SET status='cancelled',version=version+1 WHERE id=$1",[row.id]);
+        await client.query("INSERT INTO appointment_events(appointment_id,kind,actor_id) VALUES ($1,'cancelled',$2)",[row.id,actorId??null]);row.status='cancelled';row.version=Number(row.version)+1;
       }
       await client.query('COMMIT');return confirmation(row,token??tokenFor(row));
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
   return {
+    ...createReschedulingRepository(database, tokenFor),
     receipt,
     cancel:(token:string)=>cancel(token,undefined),
     cancelForOwner:(id:string,actorId:string)=>cancel(undefined,id,actorId),

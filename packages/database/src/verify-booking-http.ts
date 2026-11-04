@@ -33,9 +33,15 @@ try{
  const retry=await(await post('/api/public/bookings',input)).json();assert.equal(retry.id,booking.id);
  assert.equal((await post('/api/public/bookings',{...input,requestId:randomUUID()})).status,409);
  const loaded=await fetch(`${origin}/api/public/appointment`,{headers:{authorization:`Bearer ${booking.managementToken}`}});assert.equal(loaded.status,200);assert.equal((await loaded.json()).reference,booking.reference);
+ const rescheduleQuery=new URLSearchParams({date,employeeId:employee.id});
+ const preview=await fetch(`${origin}/api/public/appointment/reschedule-options?${rescheduleQuery}`,{headers:{authorization:`Bearer ${booking.managementToken}`}});assert.equal(preview.status,200);
+ const options=await preview.json();const target=options.availability.slots.find((slot:{startAt:string})=>slot.startAt!==booking.startAt);assert.ok(target);
+ const change={requestId:randomUUID(),expectedVersion:booking.version,employeeId:employee.id,startAt:target.startAt};
+ const movedResponse=await post('/api/public/appointment/reschedule',change,booking.managementToken);assert.equal(movedResponse.status,200);const moved=await movedResponse.json();assert.equal(moved.startAt,target.startAt);assert.equal(moved.version,2);
+ const repeated=await(await post('/api/public/appointment/reschedule',change,booking.managementToken)).json();assert.equal(repeated.version,2);
  assert.equal((await post('/api/public/appointment/cancel',{},booking.managementToken)).status,200);
  const after=await(await fetch(`${origin}/api/public/availability?${query}`)).json();assert.ok(after.slots.some((slot:{startAt:string})=>slot.startAt===input.startAt));
- console.log('Real isolated HTTP frontend → API → PostgreSQL flow passed: availability, create, idempotent retry, conflict, private receipt, cancellation and released slot. No master data changed.');
+ console.log('Real isolated HTTP frontend → API → PostgreSQL flow passed: availability, create, idempotent retry, conflict, private receipt, reschedule preview/move/retry, cancellation and released slot. No master data changed.');
 }finally{
  if(child){const exited=new Promise<void>(resolve=>child!.once('exit',()=>resolve()));if(child.exitCode===null){child.kill('SIGTERM');await exited;}}
  await app.close();await database.pool.end();

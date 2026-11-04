@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { manualBookingInputSchema, appointmentDayQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentDayQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
 import { hashPassword, verifyPassword, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -145,6 +145,18 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
       const input=manualBookingInputSchema.safeParse(request.body);if(!input.success)return reply.code(400).send({message:'Έλεγξε τα στοιχεία του ραντεβού.'});
       const {source,...booking}=input.data;
       try{return reply.code(201).send(await appointments.create(booking,{userId:user.id,source}));}catch(error){return bookingError(error,reply);}
+    });
+    app.get('/api/admin/appointments/:id/reschedule-options',async(request,reply)=>{
+      const user=await owner(request,reply);if(!user)return;
+      const id=serviceIdSchema.safeParse((request.params as {id:string}).id),query=rescheduleQuerySchema.safeParse(request.query);
+      if(!id.success||!query.success)return reply.code(400).send({message:'Επίλεξε έγκυρο ραντεβού, ημέρα και κουρέα.'});
+      try{return await appointments.rescheduleOptionsForOwner(id.data,query.data,user.id);}catch(error){return bookingError(error,reply);}
+    });
+    app.post('/api/admin/appointments/:id/reschedule',{bodyLimit:1024,onRequest:sameOrigin},async(request,reply)=>{
+      const user=await owner(request,reply);if(!user)return;
+      const id=serviceIdSchema.safeParse((request.params as {id:string}).id),input=rescheduleInputSchema.safeParse(request.body);
+      if(!id.success||!input.success)return reply.code(400).send({message:'Έλεγξε τα στοιχεία της αλλαγής.'});
+      try{return await appointments.rescheduleForOwner(id.data,input.data,user.id);}catch(error){return bookingError(error,reply);}
     });
     app.post('/api/admin/appointments/:id/cancel',{bodyLimit:1024,onRequest:sameOrigin},async(request,reply)=>{
       const user=await owner(request,reply);if(!user)return;

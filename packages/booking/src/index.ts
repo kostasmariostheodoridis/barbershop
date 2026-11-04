@@ -2,7 +2,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { minuteLabel, type Availability, type AvailabilityQuery, type BookingContext, type BookingPolicy, type Catalog, type WeeklySchedule } from '@barbershop/contracts';
 const MINUTE = 60_000;
 export type AvailabilityBlock = { target: string; startDate: string; endDate: string; allDay: boolean; startMinute: number | null; endMinute: number | null };
-export type BusyInterval = { employeeId: string; startAt: string; endAt: string };
+export type BusyInterval = { appointmentId?: string; employeeId: string; startAt: string; endAt: string };
 export type BookingState = {
   timezone: string; policy: BookingPolicy; services: Catalog['services']; employees: Catalog['employees'];
   schedules: WeeklySchedule[]; blocks: AvailabilityBlock[]; busy: BusyInterval[];
