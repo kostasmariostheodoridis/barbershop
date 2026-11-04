@@ -77,7 +77,7 @@ export default function BookingAvailability({ context, initialService, mode = 'o
       <fieldset disabled={locked}><legend>Στοιχεία πελάτη</legend>
         <label htmlFor="customer-name">Ονοματεπώνυμο</label><input id="customer-name" autoComplete="name" minLength={2} maxLength={120} value={customerName} onChange={event=>setName(event.target.value)} required/>
         <label htmlFor="customer-phone">Τηλέφωνο</label><input id="customer-phone" type="tel" autoComplete="tel" maxLength={30} value={telephone} onChange={event=>setTelephone(event.target.value)} required/>
-        <label htmlFor="customer-email">Email (προαιρετικό)</label><input id="customer-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={event=>setEmail(event.target.value)}/>
+        <label htmlFor="customer-email">Email (προαιρετικό)</label><input aria-describedby="customer-email-hint" id="customer-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={event=>setEmail(event.target.value)}/><p id="customer-email-hint" className="field-hint">Για ενημερώσεις επιβεβαίωσης, αλλαγής και ακύρωσης. Στο demo τα email εμφανίζονται μόνο στο δοκιμαστικό γραμματοκιβώτιο.</p>
         {mode==='admin'&&<><label htmlFor="booking-source">Τρόπος καταχώρισης</label><select id="booking-source" value={source} onChange={event=>setSource(event.target.value as typeof source)}><option value="telephone">Τηλεφωνικό ραντεβού</option><option value="walk_in">Προσέλευση στο κατάστημα</option></select></>}
       </fieldset>
       <p className="field-hint">Τα στοιχεία χρησιμοποιούνται για την εξυπηρέτηση του ραντεβού. Ακύρωση από τον ιδιωτικό σύνδεσμο επιτρέπεται έως {context.policy.cancellationNoticeMinutes??120} λεπτά πριν από την έναρξη.</p>

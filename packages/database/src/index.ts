@@ -34,3 +34,5 @@ export { createExceptionRepository, type ExceptionRepository } from './exception
 export { createAvailabilityRepository, type AvailabilityRepository } from './availability.js';
 
 export { createAppointmentRepository, BookingFailure, type AppointmentRepository } from './appointments.js';
+
+export {createNotificationRepository,notificationPayloadSchema,type NotificationPayload,type NotificationJob,type NotificationRepository} from './notifications.js';
