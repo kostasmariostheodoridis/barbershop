@@ -5,7 +5,7 @@ export function createAuthRepository(database: Database) {
   const { pool } = database;
   return {
     async findUser(username: string) {
-      const result = await pool.query('SELECT id, username, role, password_hash AS "passwordHash" FROM staff_users WHERE username = $1 AND active', [username]);
+      const result = await pool.query(`SELECT id, username, role, password_hash AS "passwordHash" FROM staff_users WHERE username = $1 AND active AND (role='owner' OR EXISTS(SELECT 1 FROM employees e WHERE e.id=staff_users.employee_id AND e.active))`, [username]);
       return result.rows[0] ? sessionUserSchema.extend({ passwordHash: z.string() }).parse(result.rows[0]) : null;
     },
     async createSession(tokenHash: string, userId: string, expiresAt: Date) {
@@ -20,7 +20,7 @@ export function createAuthRepository(database: Database) {
       finally { client.release(); }
     },
     async getSession(tokenHash: string) {
-      const result = await pool.query('SELECT u.id, u.username, u.role FROM staff_sessions s JOIN staff_users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active', [tokenHash]);
+      const result = await pool.query(`SELECT u.id, u.username, u.role FROM staff_sessions s JOIN staff_users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active AND (u.role='owner' OR EXISTS(SELECT 1 FROM employees e WHERE e.id=u.employee_id AND e.active))`, [tokenHash]);
       return result.rows[0] ? sessionUserSchema.parse(result.rows[0]) : null;
     },
     async revokeSession(tokenHash: string) {

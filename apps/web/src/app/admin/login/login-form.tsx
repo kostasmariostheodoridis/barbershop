@@ -9,7 +9,7 @@ export default function LoginForm() {
     try {
       const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: form.get('username'), password: form.get('password') }) });
       if (!response.ok) { const data = await response.json(); setError(data.message ?? 'Η σύνδεση απέτυχε.'); return; }
-      window.location.assign('/admin');
+      const data=await response.json();window.location.assign(data.user.role==='employee'?'/employee':'/admin');
     } catch { setError('Δεν ήταν δυνατή η σύνδεση. Δοκίμασε ξανά.'); }
     finally { setPending(false); }
   }

@@ -2,9 +2,9 @@ import Fastify from 'fastify';
 import { registerAuth } from './auth.js';
 import { registerAvailability } from './availability.js';
 import { registerBookings } from './bookings.js';
-import type { LiveRepository, AuthRepository, ServiceRepository, EmployeeRepository, ScheduleRepository, ExceptionRepository, AvailabilityRepository, AppointmentRepository } from '@barbershop/database';
+import type { EmployeeAccess, LiveRepository, AuthRepository, ServiceRepository, EmployeeRepository, ScheduleRepository, ExceptionRepository, AvailabilityRepository, AppointmentRepository } from '@barbershop/database';
 import { catalogSchema, type Catalog } from '@barbershop/contracts';
-export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository }, availability?: AvailabilityRepository, bookings?: { repository: AppointmentRepository; webOrigin: string }) {
+export function buildApp(readCatalog?: () => Promise<Catalog>, auth?: { repository: AuthRepository; webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository; employeeAccess?: EmployeeAccess }, availability?: AvailabilityRepository, bookings?: { repository: AppointmentRepository; webOrigin: string }) {
   const app = Fastify({ logger: { redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } });
   app.setErrorHandler((error, _request, reply) => {
     const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;

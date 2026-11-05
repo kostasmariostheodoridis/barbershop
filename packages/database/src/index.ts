@@ -38,3 +38,4 @@ export { createAppointmentRepository, BookingFailure, type AppointmentRepository
 export {createNotificationRepository,notificationPayloadSchema,type NotificationPayload,type NotificationJob,type NotificationRepository} from './notifications.js';
 
 export {createLiveRepository,type LiveRepository} from './live.js';
+export {createEmployeeAccess,type EmployeeAccess} from './employee-access.js';

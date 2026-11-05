@@ -1,3 +1,4 @@
+import {z} from 'zod';
 import {registerLive} from './live.js';
 import { bookingError } from './bookings.js';
 import { createHash, randomBytes } from 'node:crypto';
@@ -5,11 +6,11 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { appointmentOutcomeSchema, rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
+import { hashPassword, verifyPassword, type EmployeeAccess, LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository; employeeAccess?: EmployeeAccess }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -28,6 +29,19 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
     return user;
   }
   if(options.live)registerLive(app,options.live,currentUser,options.webOrigin);
+  if(options.employeeAccess){
+   const access=options.employeeAccess;
+   app.post('/api/admin/employee-account',{bodyLimit:4096,onRequest:sameOrigin},async(request,reply)=>{
+    const user=await owner(request,reply);if(!user)return;
+    const input=z.object({employeeId:z.uuid(),username:z.string().regex(/^[a-zA-Z0-9_.-]{3,64}$/),password:z.string().min(12).max(256),active:z.boolean()}).strict().safeParse(request.body);
+    if(!input.success)return reply.code(400).send({message:'Έλεγξε το όνομα χρήστη και τον κωδικό (τουλάχιστον 12 χαρακτήρες).'});
+    try{return await access.save(user.id,input.data.employeeId,input.data.username,input.data.password,input.data.active);}catch(error){return bookingError(error,reply);}
+   });
+   app.get('/api/employee/appointments',async(request,reply)=>{
+    reply.header('Cache-Control','no-store');const user=await currentUser(request);if(!user)return reply.code(401).send({});if(user.role!=='employee')return reply.code(403).send({});
+    const query=z.object({date:z.iso.date().refine(d=>!d.startsWith('0000'))}).strict().safeParse(request.query);if(!query.success)return reply.code(400).send({});return {appointments:await access.own(user.id,query.data.date)};
+   });
+  }
   if (options.services) {
     const services = options.services;
     app.get('/api/admin/services', async (request, reply) => {
