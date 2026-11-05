@@ -120,7 +120,9 @@ export type BookingInput = z.infer<typeof bookingInputSchema>;
 export type BookingConfirmation = z.infer<typeof bookingConfirmationSchema>;
 export type AdminAppointment = z.infer<typeof adminAppointmentSchema>;
 
-export const appointmentDayQuerySchema = z.object({ date: localDateSchema }).strict();
+export const appointmentCalendarQuerySchema = z.object({ date: localDateSchema,view:z.enum(['day','week']).default('day'),employeeId:z.uuid().optional() }).strict();
+
+export const appointmentDayQuerySchema=appointmentCalendarQuerySchema;
 
 export const rescheduleQuerySchema = z.object({ date: localDateSchema, employeeId: z.union([z.literal('any'),z.uuid()]) }).strict();
 export const rescheduleInputSchema = z.object({ requestId:z.uuid(), expectedVersion:z.number().int().positive(), employeeId:z.union([z.literal('any'),z.uuid()]), startAt:z.iso.datetime({offset:true}) }).strict();
@@ -128,3 +130,19 @@ export const rescheduleOptionsSchema = z.object({ booking:bookingConfirmationSch
 export type RescheduleQuery = z.infer<typeof rescheduleQuerySchema>;
 export type RescheduleInput = z.infer<typeof rescheduleInputSchema>;
 export type RescheduleOptions = z.infer<typeof rescheduleOptionsSchema>;
+
+// Date-only arithmetic deliberately uses UTC, independently of browser timezone or DST.
+export function shiftCalendarDate(date:string,days:number):string|null{
+ if(!localDateSchema.safeParse(date).success)return null;
+ const value=new Date(`${date}T12:00:00Z`);value.setUTCDate(value.getUTCDate()+days);
+ const result=value.toISOString().slice(0,10);return localDateSchema.safeParse(result).success?result:null;
+}
+export function calendarDays(date:string,view:'day'|'week'='day'):string[]{
+ if(!localDateSchema.safeParse(date).success)return [];
+ if(view==='day')return [date];
+ const weekday=new Date(`${date}T12:00:00Z`).getUTCDay();
+ const monday=shiftCalendarDate(date,-((weekday+6)%7));if(!monday)return [];
+ return Array.from({length:7},(_,index)=>shiftCalendarDate(monday,index)).filter((day):day is string=>day!==null);
+}
+export type AppointmentCalendarQuery=z.infer<typeof appointmentCalendarQuerySchema>;
+export const appointmentCalendarSchema=z.object({appointments:z.array(adminAppointmentSchema),employees:z.array(adminEmployeeSchema)});

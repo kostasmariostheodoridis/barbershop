@@ -81,3 +81,13 @@ test('owner rescheduling passes trusted actor and blocks anonymous or employee a
   }finally{await app.close();}
  }
 });
+test('owner calendar supports bounded week and employee filters while validating query parameters',async()=>{
+ const {app,appointments}=fixture();const headers={cookie:`barbershop_session=${token}`};
+ try{
+  expect((await app.inject({url:`/api/admin/appointments?date=2026-11-05&view=week&employeeId=${id}`,headers})).statusCode).toBe(200);
+  expect(appointments.list).toHaveBeenCalledWith('2026-11-05',{view:'week',employeeId:id});
+  expect((await app.inject({url:'/api/admin/appointments?date=2026-11-05',headers})).json()).toHaveProperty('employees');
+  expect(appointments.list).toHaveBeenLastCalledWith('2026-11-05',{view:'day',employeeId:undefined});
+  for(const query of ['date=2026-02-30','date=2026-11-05&view=year','date=2026-11-05&employeeId=any','date=2026-11-05&endDate=2027-12-31'])expect((await app.inject({url:`/api/admin/appointments?${query}`,headers})).statusCode).toBe(400);
+ }finally{await app.close();}
+});

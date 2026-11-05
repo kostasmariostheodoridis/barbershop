@@ -3,8 +3,8 @@ import { createReschedulingRepository } from './rescheduling.js';
 export { BookingFailure } from './appointment-utils.js';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { adminAppointmentSchema, availabilitySchema, type BookingInput, type AvailabilityQuery } from '@barbershop/contracts';
-import { calculateAvailability, canonicalInstant, dateForInstant, dayBounds } from '@barbershop/booking';
+import { calendarDays, type AppointmentCalendarQuery, adminAppointmentSchema, availabilitySchema, type BookingInput, type AvailabilityQuery } from '@barbershop/contracts';
+import { calculateAvailability, canonicalInstant, dateForInstant } from '@barbershop/booking';
 import { loadBookingState } from './availability.js';
 import type { Database } from './index.js';
 export function createAppointmentRepository(database:Database,secret:string) {
@@ -73,10 +73,14 @@ export function createAppointmentRepository(database:Database,secret:string) {
       }catch(error){await client.query('ROLLBACK');if(error&&typeof error==='object'&&'code'in error&&error.code==='23P01')throw new BookingFailure(409,'Η ώρα μόλις δεσμεύτηκε. Διάλεξε άλλη ώρα.');throw error;}
       finally{client.release();}
     },
-    async list(date:string) {
+    async list(date:string,options:Pick<AppointmentCalendarQuery,'view'|'employeeId'>={view:'day'}) {
       const zone=(await database.pool.query('SELECT timezone FROM business_settings WHERE singleton')).rows[0].timezone;
-      const bounds=dayBounds(date,zone);
-      const rows=await database.pool.query('SELECT * FROM appointments WHERE end_at > $1 AND start_at < $2 ORDER BY start_at,employee_id',[bounds.startAt,bounds.endAt]);
+      const days=calendarDays(date,options.view);if(!days.length)throw new BookingFailure(400,'Μη έγκυρη ημερομηνία.');
+      const rows=await database.pool.query(`SELECT * FROM appointments
+        WHERE end_at>($1::date::timestamp AT TIME ZONE $3)
+        AND start_at<(($2::date+1)::timestamp AT TIME ZONE $3)
+        AND ($4::uuid IS NULL OR employee_id=$4::uuid)
+        ORDER BY start_at,employee_id,id`,[days[0],days.at(-1),zone,options.employeeId??null]);
       return rows.rows.map(row=>adminAppointmentSchema.parse({...confirmation(row,tokenFor(row)),customerName:row.customer_name,telephone:row.telephone,source:row.source}));
     },
   };

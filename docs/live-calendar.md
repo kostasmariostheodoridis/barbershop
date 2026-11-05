@@ -26,8 +26,8 @@ Each owner has at most four concurrent streams; the process has at most 32. Open
 
 ## Verification
 
-`npm test`: 50 unit/API tests in total, including HTTP streaming tests for anonymous/employee/foreign-origin rejection, revision-only messages, session revocation, reconnect synchronization, concurrent connection limits and shutdown cleanup.
+`npm test`: 55 unit/API tests in total, including HTTP streaming tests for anonymous/employee/foreign-origin rejection, revision-only messages, session revocation, reconnect synchronization, concurrent connection limits and shutdown cleanup.
 
 `npm run db:verify-bookings` then `npm run test:booking-http`: the latter starts a separate Next/API pair against the dedicated fictional database. It verifies frontend proxy streaming, a committed public booking update, unchanged revision after rollback, rescheduling while disconnected, reconnect/full calendar synchronization, cancellation and revocation through the real logout route. Streams and test servers are closed afterward. No master bookings are changed.
 
-The ordinary typecheck and production web build also pass. Joint manual UI testing remains scheduled for the end as requested. Next calendar work: weekly/monthly views and employee filters. Personal employee access remains a later milestone.
+The ordinary typecheck and production web build also pass. Joint manual UI testing remains scheduled for the end as requested. Weekly view and employee filters are implemented; see calendar-views.md. Next calendar work: monthly view. Personal employee access remains a later milestone.

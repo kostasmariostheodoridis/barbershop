@@ -22,7 +22,7 @@
 Η μεταφορά είναι μία συναλλαγή: η προηγούμενη θέση ελευθερώνεται μόνο όταν κατοχυρωθεί η νέα. Αποτυχία ή σύγκρουση διατηρεί το προηγούμενο ραντεβού. Το version εμποδίζει παλιά ανοιχτή σελίδα να αντικαταστήσει νεότερη αλλαγή. Request UUID/fingerprint και appointment_mutations εμποδίζουν διπλή μεταφορά σε επανάληψη υποβολής. Το rescheduled event περιέχει παλιά/νέα ώρα και κουρέα για μελλοντικές ειδοποιήσεις. Σε αβέβαιη απόκριση η φόρμα διατηρεί την ίδια πρόθεση για ασφαλή επανάληψη.
 
 ## Ιδιοκτήτης
-The owner daily list at /admin/appointments shows appointment details, customer/telephone, employee, service, price and source. It supports manual bookings, cancellation and rescheduling. SSE now refreshes the selected day automatically, with reconnect/full synchronization and 15-second polling fallback while disconnected. See live-calendar.md. Weekly/monthly views remain future work.
+The owner daily list at /admin/appointments shows appointment details, customer/telephone, employee, service, price and source. It supports manual bookings, cancellation and rescheduling. SSE now refreshes the selected day automatically, with reconnect/full synchronization and 15-second polling fallback while disconnected. See live-calendar.md. Weekly view and employee filters are implemented; see calendar-views.md. Monthly view remains future work.
 
 Online και manual bookings χρησιμοποιούν ακριβώς το ίδιο create service και database constraints. Μόνο authenticated owner μπορεί να χρησιμοποιήσει την trusted manual διαδρομή, με παρακαμπτόμενη ελάχιστη προειδοποίηση (0 λεπτά για τηλεφωνικές/επιτόπιες ανάγκες). Οι υπόλοιποι κανόνες, συμπεριλαμβανομένων των επικαλύψεων, παραμένουν υποχρεωτικοί.
 
@@ -41,7 +41,7 @@ Request UUID + fingerprint δίνουν idempotency: η ίδια υποβολή 
 Η ανάγνωση διαθεσιμότητας πλέον διαβάζει πραγματικά occupied appointment intervals. Η δημιουργία πελάτη, ραντεβού, snapshots και event ολοκληρώνεται ατομικά. Η υπάρχουσα τιμή των 16 ευρώ διατηρήθηκε.
 
 ## Επαλήθευση
-`npm test`: 50 tests για API, authentication, δικαιώματα, CSRF, rate limits, validation και engine/DST.
+`npm test`: 55 tests για API, authentication, δικαιώματα, CSRF, rate limits, validation και engine/DST.
 `npm run db:verify-bookings`: δημιουργεί ανεξάρτητη τοπική βάση barbershop_test_<random>, περνά όλα τα migrations, χρησιμοποιεί μόνο φανταστικά fixtures και ελέγχει ταυτόχρονα ίδια ώρα/κουρέα, online/manual σύγκρουση, any-barber assignment, idempotency, snapshots, ακύρωση και direct-SQL overlap rejection.
 `npm run db:verify-rescheduling`: μετά από φρέσκο db:verify-bookings χρησιμοποιεί αποκλειστικά τη δοκιμαστική βάση και ελέγχει μεταφορά, snapshots, σταθερό token, self-overlap, rollback σύγκρουσης, stale version, ταυτόχρονες αλλαγές, owner override και ακύρωση.
 `npm run test:booking-http`: χρησιμοποιεί μόνο την καταγεγραμμένη δοκιμαστική βάση, με sentinel check, ξεχωριστό API/frontend και .next-test artifacts, και ελέγχει πραγματικό HTTP frontend/API/database κύκλο, μαζί με προεπισκόπηση μεταφοράς, αλλαγή ώρας και idempotent επανάληψη. Δεν αλλάζει την κύρια DATABASE_URL. Οι προσωρινοί servers τερματίζονται μετά τον έλεγχο.

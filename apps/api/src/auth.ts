@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentDayQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
 import { hashPassword, verifyPassword, type LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -134,8 +134,8 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
     const appointments=options.appointments;
     app.get('/api/admin/appointments',async(request,reply)=>{
       if(!await owner(request,reply))return;
-      const query=appointmentDayQuerySchema.safeParse(request.query);if(!query.success)return reply.code(400).send({message:'Επίλεξε έγκυρη ημερομηνία.'});
-      return {appointments:await appointments.list(query.data.date)};
+      const query=appointmentCalendarQuerySchema.safeParse(request.query);if(!query.success)return reply.code(400).send({message:'Επίλεξε έγκυρη ημερομηνία.'});
+      return {appointments:await appointments.list(query.data.date,{view:query.data.view,employeeId:query.data.employeeId}),employees:options.employees?await options.employees.list():[]};
     });
     app.get('/api/admin/availability',async(request,reply)=>{
       if(!await owner(request,reply))return;

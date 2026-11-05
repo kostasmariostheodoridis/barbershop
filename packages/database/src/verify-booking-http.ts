@@ -5,7 +5,7 @@ import {createServer} from 'node:net';
 import {readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {buildApp} from '../../../apps/api/src/app.js';
-import {createDatabase,createAuthRepository,createLiveRepository,createAppointmentRepository,createAvailabilityRepository} from './index.js';
+import {createDatabase,createEmployeeRepository,createAuthRepository,createLiveRepository,createAppointmentRepository,createAvailabilityRepository} from './index.js';
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const metadata=JSON.parse(await readFile(`${root}/.local/last-booking-test.json`,'utf8'));
 const name=metadata.database;if(typeof name!=='string'||!/^barbershop_test_[a-f0-9]{16}$/.test(name))throw new Error('Dedicated test database required');
@@ -14,7 +14,7 @@ const database=createDatabase(url.toString());
 const freePort=()=>new Promise<number>((resolve,reject)=>{const server=createServer();server.on('error',reject);server.listen(0,'127.0.0.1',()=>{const address=server.address();if(!address||typeof address==='string')return reject(new Error('No port'));const port=address.port;server.close(()=>resolve(port));});});
 const port=await freePort(),origin=`http://127.0.0.1:${port}`;
 const appointments=createAppointmentRepository(database,'test-only-secret-with-at-least-thirty-two-characters');
-const availability=createAvailabilityRepository(database),auth=createAuthRepository(database),live=createLiveRepository(database);const app=buildApp(undefined,{repository:auth,live,appointments,webOrigin:origin,secureCookies:false},availability,{repository:appointments,webOrigin:origin});
+const availability=createAvailabilityRepository(database),auth=createAuthRepository(database),live=createLiveRepository(database);const app=buildApp(undefined,{repository:auth,live,appointments,employees:createEmployeeRepository(database),webOrigin:origin,secureCookies:false},availability,{repository:appointments,webOrigin:origin});
 const session=randomBytes(32).toString('hex'),headers={cookie:`barbershop_session=${session}`};const streams:AbortController[]=[];
 async function openStream(){
  const abort=new AbortController();streams.push(abort);const response=await fetch(`${origin}/api/admin/appointments/events`,{headers,signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});assert.equal(response.status,200);assert.ok(response.headers.get('content-type')?.startsWith('text/event-stream'));
@@ -49,12 +49,13 @@ try{
  const change={requestId:randomUUID(),expectedVersion:booking.version,employeeId:employee.id,startAt:target.startAt};
  const movedResponse=await post('/api/public/appointment/reschedule',change,booking.managementToken);assert.equal(movedResponse.status,200);const moved=await movedResponse.json();assert.equal(moved.startAt,target.startAt);assert.equal(moved.version,2);
  stream=await openStream();assert.ok(revision(await stream.next())>baseline);const calendar=await(await fetch(`${origin}/api/admin/appointments?date=${date}`,{headers})).json();assert.equal(calendar.appointments.find((row:{id:string})=>row.id===booking.id).startAt,moved.startAt);
+ const weeklyResponse=await fetch(`${origin}/api/admin/appointments?date=${date}&view=week&employeeId=${employee.id}`,{headers});assert.equal(weeklyResponse.status,200);const weekly=await weeklyResponse.json();assert.ok(weekly.employees.some((staff:{id:string})=>staff.id===employee.id));assert.ok(weekly.appointments.some((row:{id:string})=>row.id===booking.id));assert.ok(weekly.appointments.every((row:{employeeId:string})=>row.employeeId===employee.id));
  const repeated=await(await post('/api/public/appointment/reschedule',change,booking.managementToken)).json();assert.equal(repeated.version,2);
  assert.equal((await post('/api/public/appointment/cancel',{},booking.managementToken)).status,200);
  assert.ok(revision(await stream.next())>baseline);
  const logout=await fetch(`${origin}/api/auth/logout`,{method:'POST',headers:{...headers,origin,'Content-Type':'application/json'},body:'{}'});assert.equal(logout.status,200);assert.ok((await stream.next()).includes('event: auth'));await stream.close();
  const after=await(await fetch(`${origin}/api/public/availability?${query}`)).json();assert.ok(after.slots.some((slot:{startAt:string})=>slot.startAt===input.startAt));
- console.log('Real isolated HTTP frontend → API → PostgreSQL flow passed: availability, create, idempotent retry, conflict, private receipt, reschedule preview/move/retry, cancellation, released slot, live stream, rollback, offline reschedule/reconnect/full calendar sync and logout revocation. No master data changed.');
+ console.log('Real isolated HTTP frontend → API → PostgreSQL flow passed: availability, create, idempotent retry, conflict, private receipt, reschedule preview/move/retry, cancellation, released slot, live stream, rollback, offline reschedule/reconnect/full calendar sync, filtered weekly snapshot/staff choices and logout revocation. No master data changed.');
 }finally{
  for(const stream of streams)stream.abort();
  if(child){const exited=new Promise<void>(resolve=>child!.once('exit',()=>resolve()));if(child.exitCode===null){child.kill('SIGTERM');await exited;}}
