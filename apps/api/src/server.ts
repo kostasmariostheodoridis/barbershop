@@ -12,7 +12,7 @@ app.addHook('onClose', async () => { await worker.stop(); await database.pool.en
 try {
   const identity = await database.pool.query('SELECT installation_id FROM installation WHERE singleton');
   if (!process.env.INSTALLATION_ID || identity.rows[0]?.installation_id !== process.env.INSTALLATION_ID) throw new Error('Installation mismatch');
-  await app.listen({ port: 3001, host: '127.0.0.1' });
+  await app.listen({ port: Number(process.env.API_PORT??3001), host: '127.0.0.1' });
   worker.start();
 }
 catch { console.error('API startup failed. Check local services and configuration.'); await app.close(); process.exit(1); }

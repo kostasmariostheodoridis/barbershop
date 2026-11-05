@@ -10,6 +10,9 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "client:create": "node scripts/new-installation.mjs",
+    "client:web": "node scripts/client-web.mjs",
+    "client:initialize": "node --env-file=.env --import tsx packages/database/src/initialize-client.ts",
     "dev:web": "npm run dev --workspace @barbershop/web",
     "dev:api": "npm run dev --workspace @barbershop/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
