@@ -39,3 +39,4 @@ export {createNotificationRepository,notificationPayloadSchema,type Notification
 
 export {createLiveRepository,type LiveRepository} from './live.js';
 export {createEmployeeAccess,type EmployeeAccess} from './employee-access.js';
+export {createCustomerRepository,type CustomerRepository} from './customers.js';

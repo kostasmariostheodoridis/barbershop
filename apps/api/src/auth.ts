@@ -6,11 +6,11 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { appointmentOutcomeSchema, rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
-import { hashPassword, verifyPassword, type EmployeeAccess, LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
+import { hashPassword, verifyPassword, type CustomerRepository, EmployeeAccess, LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const dummyHash = hashPassword(randomBytes(24).toString('hex'));
-export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository; employeeAccess?: EmployeeAccess }) {
+export async function registerAuth(app: FastifyInstance, repository: AuthRepository, options: { webOrigin: string; secureCookies: boolean; services?: ServiceRepository; employees?: EmployeeRepository; schedules?: ScheduleRepository; exceptions?: ExceptionRepository; appointments?: AppointmentRepository; live?: LiveRepository; employeeAccess?: EmployeeAccess; customers?: CustomerRepository }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.secureCookies };
@@ -29,6 +29,10 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
     return user;
   }
   if(options.live)registerLive(app,options.live,currentUser,options.webOrigin);
+  if(options.customers){const customers=options.customers;
+   app.get('/api/admin/customers',async(request,reply)=>{if(!await owner(request,reply))return;const query=z.object({q:z.string().trim().max(120).default('')}).strict().safeParse(request.query);if(!query.success)return reply.code(400).send({});return {customers:await customers.search(query.data.q)};});
+   app.get('/api/admin/customers/:id',async(request,reply)=>{if(!await owner(request,reply))return;const id=serviceIdSchema.safeParse((request.params as {id:string}).id);if(!id.success)return reply.code(400).send({});const result=await customers.history(id.data);return result??reply.code(404).send({message:'Ο πελάτης δεν βρέθηκε.'});});
+  }
   if(options.employeeAccess){
    const access=options.employeeAccess;
    app.post('/api/admin/employee-account',{bodyLimit:4096,onRequest:sameOrigin},async(request,reply)=>{
