@@ -152,3 +152,5 @@ export function shiftCalendarMonth(date:string,offset:number):string|null{
  if(!localDateSchema.safeParse(date).success)return null;
  const value=new Date(`${date.slice(0,7)}-01T12:00:00Z`);value.setUTCMonth(value.getUTCMonth()+offset);const first=value.toISOString().slice(0,10);if(!localDateSchema.safeParse(first).success)return null;const days=calendarDays(first,'month');return days[Math.min(Number(date.slice(8)),days.length)-1];
 }
+
+export const appointmentOutcomeSchema=z.object({status:z.enum(['completed','no_show']),expectedVersion:z.number().int().positive()}).strict();

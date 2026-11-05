@@ -7,7 +7,7 @@ const input={requestId:'00000000-0000-4000-8000-000000000003',serviceId:service,
 const receipt={id,employeeId:id,version:1,canReschedule:true,reference:'B-TEST',serviceName:'Test',employeeName:'Test barber',startAt:input.startAt,endAt:'2026-11-05T07:30:00Z',durationMinutes:30,priceCents:1600,timezone:'Europe/Athens',status:'confirmed' as const,managementToken:token,canCancel:true};
 function fixture(role:'owner'|'employee'|null='owner'){
  const options={booking:receipt,today:'2026-11-04',lastDate:'2027-01-03',employees:[],availability:{date:'2026-11-05',timezone:'Europe/Athens',durationMinutes:30,slots:[]}};
- const appointments:AppointmentRepository={rescheduleOptions:vi.fn(async()=>options),rescheduleOptionsForOwner:vi.fn(async()=>options),reschedule:vi.fn(async()=>({...receipt,version:2})),rescheduleForOwner:vi.fn(async()=>({...receipt,version:2})),create:vi.fn(async()=>receipt),receipt:vi.fn(async()=>receipt),cancel:vi.fn(async()=>({...receipt,status:'cancelled' as const,canCancel:false})),cancelForOwner:vi.fn(async()=>({...receipt,status:'cancelled' as const,canCancel:false})),list:vi.fn(async()=>[]),availabilityForOwner:vi.fn(async q=>({date:q.date,timezone:'Europe/Athens',durationMinutes:30,slots:[]}))};
+ const appointments:AppointmentRepository={outcome:vi.fn(async()=>receipt),rescheduleOptions:vi.fn(async()=>options),rescheduleOptionsForOwner:vi.fn(async()=>options),reschedule:vi.fn(async()=>({...receipt,version:2})),rescheduleForOwner:vi.fn(async()=>({...receipt,version:2})),create:vi.fn(async()=>receipt),receipt:vi.fn(async()=>receipt),cancel:vi.fn(async()=>({...receipt,status:'cancelled' as const,canCancel:false})),cancelForOwner:vi.fn(async()=>({...receipt,status:'cancelled' as const,canCancel:false})),list:vi.fn(async()=>[]),availabilityForOwner:vi.fn(async q=>({date:q.date,timezone:'Europe/Athens',durationMinutes:30,slots:[]}))};
  const repository:AuthRepository={async findUser(){return null;},async createSession(){},async revokeSession(){},async getSession(){return role?{id,username:'owner',role}:null;}};
  return{appointments,app:buildApp(undefined,{repository,appointments,webOrigin:origin,secureCookies:false},undefined,{repository:appointments,webOrigin:origin})};
 }
@@ -90,4 +90,11 @@ test('owner calendar supports bounded week and employee filters while validating
   expect(appointments.list).toHaveBeenLastCalledWith('2026-11-05',{view:'day',employeeId:undefined});
   for(const query of ['date=2026-02-30','date=2026-11-05&view=year','date=2026-11-05&employeeId=any','date=2026-11-05&endDate=2027-12-31'])expect((await app.inject({url:`/api/admin/appointments?${query}`,headers})).statusCode).toBe(400);
  }finally{await app.close();}
+});
+test('outcome updates require owner, same origin and validated version',async()=>{
+ for(const role of ['owner','employee',null] as const){const{app,appointments}=fixture(role);try{
+ const headers={origin,cookie:`barbershop_session=${token}`},url=`/api/admin/appointments/${id}/outcome`,payload={status:'completed',expectedVersion:1};
+ expect((await app.inject({method:'POST',url,headers,payload})).statusCode).toBe(role==='owner'?200:role?403:401);
+ if(role==='owner'){expect(appointments.outcome).toHaveBeenCalledWith(id,'completed',1,id);expect((await app.inject({method:'POST',url,headers,payload:{...payload,expectedVersion:0}})).statusCode).toBe(400);expect((await app.inject({method:'POST',url,headers:{cookie:headers.cookie},payload})).statusCode).toBe(403);}else expect(appointments.outcome).not.toHaveBeenCalled();
+ }finally{await app.close();}}
 });

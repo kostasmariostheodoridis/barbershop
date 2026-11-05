@@ -18,7 +18,7 @@ Docker Compose με PostgreSQL 18.6 και Mailpit 1.27.4. Οι εικόνες �
 Δημιουργήθηκαν installation, business_settings, services, employees, employee_services και schema_migrations. Προστέθηκαν checksum migrations, έλεγχος ταυτότητας εγκατάστασης και μη καταστροφικό demo seed. Η /services διαβάζει από GET /api/public/catalog με loading/empty/unavailable states. Αποθηκεύτηκαν 3 φανταστικές υπηρεσίες και 2 εργαζόμενοι. Πέρασαν typecheck, 3 API tests, έλεγχοι πραγματικής βάσης, επανάληψη migration/seed και HTTP έλεγχος εμφάνισης.
 
 ## Τρόπος αναφοράς προόδου
-Μετά από κάθε ολοκληρωμένο βήμα, η ενημέρωση προς τον χρήστη πρέπει να περιλαμβάνει εκτιμώμενο ποσοστό συνολικής ολοκλήρωσης της πλήρους εφαρμογής του αρχικού brief. Το ποσοστό είναι εκτίμηση υλοποιημένης και επαληθευμένης λειτουργικότητας, όχι ακριβής μέτρηση χρόνου. Τρέχουσα εκτίμηση: περίπου 72%. Υπάρχουν κατάλογος, διαχείριση υπηρεσιών/εργαζομένων, ωράρια/εξαιρέσεις, booking engine, κρατήσεις, ακύρωση και αναπρογραμματισμός. Υπάρχουν τοπικές ειδοποιήσεις επιβεβαίωσης/μεταφοράς/ακύρωσης. Εκκρεμούν υπενθυμίσεις, live updates, προσωπική πρόσβαση εργαζομένων, πλήρες πελατολόγιο και ασφαλής αρχικοποίηση πελατών.
+Μετά από κάθε ολοκληρωμένο βήμα, η ενημέρωση προς τον χρήστη πρέπει να περιλαμβάνει εκτιμώμενο ποσοστό συνολικής ολοκλήρωσης της πλήρους εφαρμογής του αρχικού brief. Το ποσοστό είναι εκτίμηση υλοποιημένης και επαληθευμένης λειτουργικότητας, όχι ακριβής μέτρηση χρόνου. Τρέχουσα εκτίμηση: περίπου 74%. Υπάρχουν κατάλογος, διαχείριση υπηρεσιών/εργαζομένων, ωράρια/εξαιρέσεις, booking engine, κρατήσεις, ακύρωση και αναπρογραμματισμός. Υπάρχουν τοπικές ειδοποιήσεις επιβεβαίωσης/μεταφοράς/ακύρωσης. Εκκρεμούν υπενθυμίσεις, live updates, προσωπική πρόσβαση εργαζομένων, πλήρες πελατολόγιο και ασφαλής αρχικοποίηση πελατών.
 
 ## Είσοδος ιδιοκτήτη — περίπου 15%
 Προστέθηκαν λογαριασμοί, κατακερματισμένοι κωδικοί scrypt, συνεδρίες βάσης οκτώ ωρών, αποσύνδεση, περιορισμός προσπαθειών και έλεγχος Origin. Ελληνική φόρμα και προστατευμένη σελίδα ιδιοκτήτη. Πέρασαν 8 tests, typecheck, build και πραγματικό HTTP flow web/API/PostgreSQL. Ο αρχικός δοκιμαστικός κωδικός φυλάσσεται σε προστατευμένο φάκελο Application Support εκτός Desktop. Η διαχείριση δεδομένων, η ανάκτηση κωδικού και οι κρατήσεις εκκρεμούν.
@@ -64,3 +64,6 @@ Implemented Monday-Sunday view, day/week toggle, date navigation/Today, day dril
 
 ## Monthly calendar - approximately 72%
 Implemented bounded month queries, month navigation with end-of-month clamping, per-day cards and day drill-down. Existing employee filters and live synchronization apply. Typecheck, prior 55 tests plus an additional leap-month test, and web build passed. Joint UI testing remains deferred. Next: appointment completion/no-show management.
+
+## Appointment outcomes - approximately 74%
+Owner can mark appointments completed/no-show after scheduled end, and correct between those outcomes. Cancelled appointments cannot change. Version checks, atomic audit, reminder suppression and live updates apply. Typecheck, existing tests, new permission/validation checks and build passed. Joint functional testing remains pending.

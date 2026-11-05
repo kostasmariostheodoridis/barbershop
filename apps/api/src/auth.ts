@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { appointmentOutcomeSchema, rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
 import { hashPassword, verifyPassword, type LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -159,6 +159,12 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
       const id=serviceIdSchema.safeParse((request.params as {id:string}).id),input=rescheduleInputSchema.safeParse(request.body);
       if(!id.success||!input.success)return reply.code(400).send({message:'Έλεγξε τα στοιχεία της αλλαγής.'});
       try{return await appointments.rescheduleForOwner(id.data,input.data,user.id);}catch(error){return bookingError(error,reply);}
+    });
+    app.post('/api/admin/appointments/:id/outcome',{bodyLimit:1024,onRequest:sameOrigin},async(request,reply)=>{
+      const user=await owner(request,reply);if(!user)return;
+      const id=serviceIdSchema.safeParse((request.params as {id:string}).id),input=appointmentOutcomeSchema.safeParse(request.body);
+      if(!id.success||!input.success)return reply.code(400).send({message:'Μη έγκυρη κατάσταση.'});
+      try{return await appointments.outcome(id.data,input.data.status,input.data.expectedVersion,user.id);}catch(error){return bookingError(error,reply);}
     });
     app.post('/api/admin/appointments/:id/cancel',{bodyLimit:1024,onRequest:sameOrigin},async(request,reply)=>{
       const user=await owner(request,reply);if(!user)return;

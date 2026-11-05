@@ -32,6 +32,21 @@ export function createAppointmentRepository(database:Database,secret:string) {
   return {
     ...createReschedulingRepository(database, tokenFor),
     receipt,
+    async outcome(id:string,status:'completed'|'no_show',expectedVersion:number,actorId:string){
+      const client=await database.pool.connect();try{
+        await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(73100422)');
+        if(!(await client.query("SELECT id FROM staff_users WHERE id=$1 AND active AND role='owner' FOR SHARE",[actorId])).rowCount)throw new BookingFailure(403,'Απαιτούνται δικαιώματα ιδιοκτήτη.');
+        const row=(await client.query('SELECT * FROM appointments WHERE id=$1 FOR UPDATE',[id])).rows[0];
+        if(!row)throw new BookingFailure(404,'Το ραντεβού δεν βρέθηκε.');
+        if(row.status===status&&row.version===expectedVersion+1){await client.query('COMMIT');return confirmation(row,tokenFor(row));}
+        if(row.version!==expectedVersion||row.status==='cancelled')throw new BookingFailure(409,'Το ραντεβού άλλαξε. Ανανέωσε το ημερολόγιο.');
+        if(Date.now()<new Date(row.end_at).getTime())throw new BookingFailure(409,'Η έκβαση καταγράφεται μετά την προγραμματισμένη λήξη.');
+        const updated=(await client.query('UPDATE appointments SET status=$2,version=version+1 WHERE id=$1 RETURNING *',[id,status])).rows[0];
+        await client.query("INSERT INTO appointment_events(appointment_id,kind,actor_id,details) VALUES($1,'outcome',$2,$3::jsonb)",[id,actorId,JSON.stringify({from:row.status,to:status})]);
+        await client.query("UPDATE notification_jobs SET status='cancelled',lease_token=NULL,lease_until=NULL WHERE appointment_id=$1 AND job_type='reminder' AND status IN ('pending','processing')",[id]);
+        await client.query('COMMIT');return confirmation(updated,tokenFor(updated));
+      }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+    },
     cancel:(token:string)=>cancel(token,undefined),
     cancelForOwner:(id:string,actorId:string)=>cancel(undefined,id,actorId),
     async availabilityForOwner(query:AvailabilityQuery) {
