@@ -13,3 +13,6 @@ test('invalid and out-of-range dates cannot produce malformed navigation',()=>{
 test('DST transition weeks retain seven date-only days',()=>{
  expect(calendarDays('2027-03-28','week')).toHaveLength(7);expect(calendarDays('2027-10-31','week')).toHaveLength(7);expect(shiftCalendarDate('2027-03-28',1)).toBe('2027-03-29');expect(shiftCalendarDate('2027-10-31',1)).toBe('2027-11-01');
 });
+test('monthly periods contain only their month including leap February',()=>{
+ expect(calendarDays('2028-02-15','month')).toHaveLength(29);expect(calendarDays('2027-02-15','month')).toHaveLength(28);expect(calendarDays('2026-12-15','month').at(-1)).toBe('2026-12-31');
+});

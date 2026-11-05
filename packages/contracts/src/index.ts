@@ -120,7 +120,7 @@ export type BookingInput = z.infer<typeof bookingInputSchema>;
 export type BookingConfirmation = z.infer<typeof bookingConfirmationSchema>;
 export type AdminAppointment = z.infer<typeof adminAppointmentSchema>;
 
-export const appointmentCalendarQuerySchema = z.object({ date: localDateSchema,view:z.enum(['day','week']).default('day'),employeeId:z.uuid().optional() }).strict();
+export const appointmentCalendarQuerySchema = z.object({ date: localDateSchema,view:z.enum(['day','week','month']).default('day'),employeeId:z.uuid().optional() }).strict();
 
 export const appointmentDayQuerySchema=appointmentCalendarQuerySchema;
 
@@ -137,12 +137,18 @@ export function shiftCalendarDate(date:string,days:number):string|null{
  const value=new Date(`${date}T12:00:00Z`);value.setUTCDate(value.getUTCDate()+days);
  const result=value.toISOString().slice(0,10);return localDateSchema.safeParse(result).success?result:null;
 }
-export function calendarDays(date:string,view:'day'|'week'='day'):string[]{
+export function calendarDays(date:string,view:'day'|'week'|'month'='day'):string[]{
  if(!localDateSchema.safeParse(date).success)return [];
  if(view==='day')return [date];
+ if(view==='month'){const first=date.slice(0,7)+'-01';return Array.from({length:31},(_,i)=>shiftCalendarDate(first,i)).filter((day):day is string=>day!==null&&day.slice(0,7)===date.slice(0,7));}
  const weekday=new Date(`${date}T12:00:00Z`).getUTCDay();
  const monday=shiftCalendarDate(date,-((weekday+6)%7));if(!monday)return [];
  return Array.from({length:7},(_,index)=>shiftCalendarDate(monday,index)).filter((day):day is string=>day!==null);
 }
 export type AppointmentCalendarQuery=z.infer<typeof appointmentCalendarQuerySchema>;
 export const appointmentCalendarSchema=z.object({appointments:z.array(adminAppointmentSchema),employees:z.array(adminEmployeeSchema)});
+
+export function shiftCalendarMonth(date:string,offset:number):string|null{
+ if(!localDateSchema.safeParse(date).success)return null;
+ const value=new Date(`${date.slice(0,7)}-01T12:00:00Z`);value.setUTCMonth(value.getUTCMonth()+offset);const first=value.toISOString().slice(0,10);if(!localDateSchema.safeParse(first).success)return null;const days=calendarDays(first,'month');return days[Math.min(Number(date.slice(8)),days.length)-1];
+}
