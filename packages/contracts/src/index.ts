@@ -154,3 +154,6 @@ export function shiftCalendarMonth(date:string,offset:number):string|null{
 }
 
 export const appointmentOutcomeSchema=z.object({status:z.enum(['completed','no_show']),expectedVersion:z.number().int().positive()}).strict();
+
+export const customerUpdateSchema=z.object({name:bookingInputSchema.shape.customerName,telephone:bookingInputSchema.shape.telephone,email:bookingInputSchema.shape.email,version:z.number().int().positive()}).strict();
+export type CustomerUpdate=z.infer<typeof customerUpdateSchema>;

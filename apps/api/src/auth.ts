@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import { appointmentOutcomeSchema, rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
+import { customerUpdateSchema, appointmentOutcomeSchema, rescheduleQuerySchema, rescheduleInputSchema, manualBookingInputSchema, appointmentCalendarQuerySchema, availabilityQuerySchema, exceptionInputSchema, exceptionUpdateSchema, scheduleInputSchema, scheduleTargetSchema, employeeInputSchema, employeeUpdateSchema, serviceInputSchema, serviceUpdateSchema, serviceIdSchema, loginSchema } from '@barbershop/contracts';
 import { hashPassword, verifyPassword, type CustomerRepository, EmployeeAccess, LiveRepository, type AuthRepository, type ServiceRepository, type EmployeeRepository, type ScheduleRepository, type ExceptionRepository, type AppointmentRepository } from '@barbershop/database';
 export const sessionCookie = 'barbershop_session';
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -31,6 +31,7 @@ export async function registerAuth(app: FastifyInstance, repository: AuthReposit
   if(options.live)registerLive(app,options.live,currentUser,options.webOrigin);
   if(options.customers){const customers=options.customers;
    app.get('/api/admin/customers',async(request,reply)=>{if(!await owner(request,reply))return;const query=z.object({q:z.string().trim().max(120).default('')}).strict().safeParse(request.query);if(!query.success)return reply.code(400).send({});return {customers:await customers.search(query.data.q)};});
+   app.patch('/api/admin/customers/:id',{bodyLimit:4096,onRequest:sameOrigin},async(request,reply)=>{const user=await owner(request,reply);if(!user)return;const id=serviceIdSchema.safeParse((request.params as {id:string}).id),input=customerUpdateSchema.safeParse(request.body);if(!id.success||!input.success)return reply.code(400).send({message:'Έλεγξε τα στοιχεία του πελάτη.'});try{return {customer:await customers.update(id.data,input.data,user.id)};}catch(error){return bookingError(error,reply);}});
    app.get('/api/admin/customers/:id',async(request,reply)=>{if(!await owner(request,reply))return;const id=serviceIdSchema.safeParse((request.params as {id:string}).id);if(!id.success)return reply.code(400).send({});const result=await customers.history(id.data);return result??reply.code(404).send({message:'Ο πελάτης δεν βρέθηκε.'});});
   }
   if(options.employeeAccess){
