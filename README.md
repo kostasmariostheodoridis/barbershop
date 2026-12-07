@@ -1,5 +1,6 @@
 # Barbershop — Appointment Scheduling & Business Management Platform
 
+[![CI](https://github.com/kostasmariostheodoridis/barbershop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kostasmariostheodoridis/barbershop/actions/workflows/ci.yml)
 ![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000000?logo=nextdotjs)
 ![Fastify](https://img.shields.io/badge/Fastify-API-202020?logo=fastify)
