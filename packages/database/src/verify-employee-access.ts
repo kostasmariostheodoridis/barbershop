@@ -10,6 +10,11 @@ try{
  const today=(await createAvailabilityRepository(db).context()).today;const date=new Date(today+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+1);const rows=await access.own(user.id,date.toISOString().slice(0,10));assert.ok(rows.length);const expected=(await db.pool.query('SELECT id FROM appointments WHERE employee_id=$1',[employees[0].id])).rows.map(r=>r.id);assert.ok(rows.every(r=>expected.includes(r.id)));assert.ok(rows.every(r=>!('telephone'in r)&&!('managementToken'in r)));
  await assert.rejects(access.save(user.id,employees[1].id,'intruder','Fictional-password-123',true));
  const hash=randomBytes(32).toString('hex');await auth.createSession(hash,user.id,new Date(Date.now()+60000));assert.ok(await auth.getSession(hash));await access.save(owner,employees[0].id,'fictional_staff','Changed-password-123',true);assert.equal(await auth.getSession(hash),null);
- await db.pool.query('UPDATE employees SET active=false WHERE id=$1',[employees[0].id]);assert.equal(await auth.findUser('fictional_staff'),null);assert.deepEqual(await access.own(user.id,today),[]);
+ await db.pool.query('UPDATE employees SET active=false WHERE id=$1',[employees[0].id]);
+ try {
+  assert.equal(await auth.findUser('fictional_staff'),null);assert.deepEqual(await access.own(user.id,today),[]);
+ } finally {
+  await db.pool.query('UPDATE employees SET active=true WHERE id=$1',[employees[0].id]);
+ }
  console.log('Employee isolation, private-field omission, owner-only provisioning, session revocation and inactive employee checks passed.');
 }finally{await db.pool.end();}

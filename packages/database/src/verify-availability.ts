@@ -24,6 +24,20 @@ try {
     const tomorrow=new Date(`${context.today}T00:00:00Z`);tomorrow.setUTCDate(tomorrow.getUTCDate()+1);const date=tomorrow.toISOString().slice(0,10);
     const query={serviceId:service,date,employeeId:'any'};
     const available=await repository.availability(query);assert.equal(available.slots[0].label,'09:00');assert.equal(available.slots.at(-1)?.label,'17:30');
+    await tx.execute(sql`UPDATE business_settings SET buffer_before_minutes=15,buffer_after_minutes=15`);
+    const buffered=await repository.availability(query);
+    assert.equal(buffered.slots[0].label,'09:15');
+    assert.equal(buffered.slots.at(-1)?.label,'17:15');
+    await tx.execute(sql`UPDATE services SET duration_minutes=60 WHERE id=${service}`);
+    const longer=await repository.availability(query);
+    assert.equal(longer.slots.at(-1)?.label,'16:45');
+    assert.equal(Date.parse(longer.slots[0].endAt)-Date.parse(longer.slots[0].startAt),60*60*1000);
+    await tx.execute(sql`UPDATE services SET duration_minutes=30 WHERE id=${service}`);
+    await tx.execute(sql`UPDATE business_settings SET buffer_before_minutes=0,buffer_after_minutes=0`);
+    await tx.execute(sql`INSERT INTO weekly_schedule_periods(schedule_id,weekday,kind,start_minute,end_minute)
+      SELECT id,EXTRACT(ISODOW FROM ${date}::date)::int,'break',720,750 FROM weekly_schedules WHERE employee_id=${employee}`);
+    const withBreak=(await repository.availability(query)).slots.map(slot=>slot.label);
+    assert.ok(withBreak.includes('11:30')&&!withBreak.includes('11:45')&&withBreak.includes('12:30'));
     const closure=(await tx.execute(sql`INSERT INTO calendar_exceptions(employee_id,kind,start_date,end_date,all_day,reason) VALUES (${employee},'leave',${date}::date,${date}::date,true,'Test only') RETURNING id`)).rows[0].id as string;
     assert.deepEqual((await repository.availability(query)).slots,[]);
     await tx.execute(sql`UPDATE calendar_exceptions SET active=false WHERE id=${closure}`);
@@ -33,5 +47,5 @@ try {
     await tx.execute(sql`UPDATE employees SET active=false WHERE id=${employee}`);assert.deepEqual((await repository.availability(query)).slots,[]);
     throw rollback;
   });
-}catch(error){if(error!==rollback)throw error;console.log('Real PostgreSQL availability verified: qualified staff, saved schedules, exact service fit, leave, partial closure, reactivation and inactive staff. All fixtures rolled back.');}
+}catch(error){if(error!==rollback)throw error;console.log('Real PostgreSQL availability verified: qualified staff, saved schedules, exact service fit, persisted buffers and durations, breaks, leave, partial closure, reactivation and inactive staff. All fixtures rolled back.');}
 finally{await database.pool.end();}

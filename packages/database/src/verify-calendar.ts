@@ -19,8 +19,14 @@ try{
  const week=await repo.list(anchor,{view:'week'});assert.deepEqual(week.map(row=>row.id).sort(),[monday.id,other.id,sunday.id].sort());
  assert.equal((await repo.list(days[0])).length,2);assert.deepEqual((await repo.list(anchor,{view:'week',employeeId:a.id})).map(r=>r.id).sort(),[monday.id,sunday.id].sort());
  assert.equal((await repo.list(anchor,{view:'week',employeeId:randomUUID()})).length,0);
- await db.pool.query('UPDATE employees SET active=false WHERE id=$1',[b.id]);const employeeList=await createEmployeeRepository(db).list();assert.equal(employeeList.find(e=>e.id===b.id)?.active,false);
- const inactive=await repo.list(anchor,{view:'week',employeeId:b.id});assert.equal(inactive[0].id,other.id);assert.equal(inactive[0].status,'cancelled');
+ await db.pool.query('UPDATE employees SET active=false WHERE id=$1',[b.id]);
+ try {
+  const employeeList=await createEmployeeRepository(db).list();assert.equal(employeeList.find(e=>e.id===b.id)?.active,false);
+  const inactive=await repo.list(anchor,{view:'week',employeeId:b.id});assert.equal(inactive[0].id,other.id);assert.equal(inactive[0].status,'cancelled');
+ } finally {
+  await db.pool.query('UPDATE employees SET active=true WHERE id=$1',[b.id]);
+ }
+ assert.ok((await availability.context()).employees.some(employee=>employee.id===b.id),'Calendar verification must preserve staff availability for later checks');
  assert.ok(!('managementToken'in week[0]));
  // Insert fictional cancelled snapshots to exercise exact interval boundaries without availability-policy limits.
  const columns=(await db.pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='appointments' ORDER BY ordinal_position")).rows.map(row=>row.column_name as string);

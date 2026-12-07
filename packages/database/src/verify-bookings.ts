@@ -34,6 +34,12 @@ try {
   const same=await Promise.allSettled([repository.create(input('10:00')),repository.create(input('10:00'))]);assert.equal(same.filter(r=>r.status==='fulfilled').length,1);assert.equal(same.filter(r=>r.status==='rejected'&&r.reason instanceof BookingFailure&&r.reason.statusCode===409).length,1);
   const mixed=await Promise.allSettled([repository.create(input('10:30')),repository.create(input('10:30'),{userId:owner,source:'telephone'})]);assert.equal(mixed.filter(r=>r.status==='fulfilled').length,1);
   const any=await Promise.all([repository.create(input('11:00','any')),repository.create(input('11:00','any'))]);assert.notEqual(any[0].employeeName,any[1].employeeName);await assert.rejects(repository.create(input('11:00','any')));
+  const overlap=await Promise.allSettled([repository.create(input('15:00')),repository.create(input('15:15'))]);
+  assert.equal(overlap.filter(result=>result.status==='fulfilled').length,1);
+  assert.equal(overlap.filter(result=>result.status==='rejected'&&result.reason instanceof BookingFailure&&result.reason.statusCode===409).length,1);
+  const distinct=await Promise.all([repository.create(input('16:00',a)),repository.create(input('16:00',b))]);
+  assert.deepEqual(distinct.map(booking=>booking.employeeId),[a,b]);
+  assert.equal(distinct[0].startAt,distinct[1].startAt);
   const columns=(await database.pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='appointments' ORDER BY ordinal_position")).rows.map(row=>row.column_name as string);
   const replacements:Record<string,string>={id:'$1',reference:'$2',request_id:'$3',management_token_hash:'$4'};
   const select=columns.map(column=>replacements[column]??`"${column}"`).join(',');
