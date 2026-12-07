@@ -1,19 +1,27 @@
 {
   "name": "@barbershop/web",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "scripts": {
     "dev": "WATCHPACK_POLLING=true next dev --webpack --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@barbershop/contracts": "^0.1.0",
+    "@barbershop/contracts": "1.0.0",
     "@tailwindcss/postcss": "^4.3.4",
-    "next": "^16.4.4",
+    "next": "16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.4"
-  }
+  },
+  "devDependencies": {
+    "@testing-library/react": "16.3.3",
+    "jsdom": "31.0.1"
+  },
+  "description": "Next.js web application for customer booking and staff management.",
+  "author": "Konstantinos Theodoridis",
+  "license": "UNLICENSED"
 }

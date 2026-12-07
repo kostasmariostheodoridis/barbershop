@@ -1,36 +1,7 @@
-# Εβδομαδιαία ωράρια
+# Weekly schedules
 
-## Καρτέλες ιδιοκτήτη
-Η /admin οδηγεί στη /admin/services. Οι ξεχωριστές καρτέλες είναι:
-- /admin/services: υπηρεσίες.
-- /admin/employees: εργαζόμενοι και ανάθεση υπηρεσιών.
-- /admin/schedules: βασικό εβδομαδιαίο πρόγραμμα ανά κουρείο/εργαζόμενο.
-- /admin/exceptions: αργίες, άδειες και έκτακτα κλεισίματα.
-Όλες ελέγχουν σύνδεση και δικαιώματα ιδιοκτήτη. Η δημόσια πλοήγηση δεν περιλαμβάνει τη διαχείριση.
+In `/admin/schedules`, save the shop schedule, then each employee's independent schedule. Use multiple shifts where needed. A day without a shift is closed. Separate overnight shifts at midnight. The editor accepts 24:00 only as an end. Copying the business schedule to an employee prepares an independent draft that still needs to be saved. The sample schedule button also prepares a draft.
 
-## Οδηγίες
-Επίλεξε πρώτα το κουρείο και μετά κάθε εργαζόμενο. Για κάθε ημέρα πρόσθεσε βάρδιες και διαλείμματα. Ημέρα χωρίς βάρδια σημαίνει κλειστά/ανάπαυση. Οι ώρες επιλέγονται από λίστες (π.χ. 09:00), χωρίς πληκτρολόγηση. Επιτρέπεται 24:00 μόνο ως λήξη· βάρδιες που περνούν τα μεσάνυχτα χωρίζονται σε δύο ημέρες. Υποστηρίζονται πολλές βάρδιες ανά ημέρα.
+Schedules are linked by UUID and use ISO weekdays and local minutes. Renaming staff preserves their schedule. A configured flag distinguishes an unconfigured schedule from a saved closed week. New employees receive a schedule row automatically. Each break fits inside one work period. Adjacent shifts are allowed, while overlapping work periods or overlapping breaks are rejected. Schedule replacement uses an expected version and commits its audit record with the update. Deferred constraints check break containment at commit, including when a period moves between schedules.
 
-Τα ωράρια ξεκινούν κενά. Το ενδεικτικό ωράριο είναι φανταστικό: Δευτέρα–Παρασκευή 09:00–18:00, Σάββατο 09:00–15:00, Κυριακή ανάπαυση. Για εργαζόμενο προστίθεται ενδεικτικό διάλειμμα 13:00–13:30 τις καθημερινές. Το κουμπί συμπληρώνει μόνο τη φόρμα· αποθήκευση γίνεται αποκλειστικά με το αντίστοιχο κουμπί.
-
-Κάθε διάλειμμα πρέπει να βρίσκεται μέσα σε μία βάρδια της ίδιας ημέρας. Βάρδιες μεταξύ τους και διαλείμματα μεταξύ τους δεν επιτρέπεται να επικαλύπτονται· επιτρέπονται διαδοχικά διαστήματα. Η αλλαγή επιλεγμένου εργαζομένου με μη αποθηκευμένα δεδομένα ζητά επιβεβαίωση. Η φόρτωση αποθηκευμένου ωραρίου απορρίπτει τις αλλαγές της φόρμας μετά από επιβεβαίωση.
-
-## Αποθήκευση
-weekly_schedules: ένα πρόγραμμα κουρείου και ένα ανά εργαζόμενο, με version. Νέος εργαζόμενος αποκτά αυτόματα κενό πρόγραμμα μέσω trigger.
-weekly_schedule_periods: ISO weekday 1–7, είδος work/break και λεπτά τοπικής ώρας 0–1440. Οι ώρες είναι επαναλαμβανόμενοι τοπικοί κανόνες στη ζώνη business_settings.timezone, αρχικά Europe/Athens, όχι σταθερά UTC offsets.
-
-Η αποθήκευση κλειδώνει την έκδοση του προγράμματος και αντικαθιστά τα διαστήματά του σε συναλλαγή, μαζί με audit. SQL exclusion constraints εμποδίζουν επικαλύψεις. Deferred constraint triggers απαιτούν τα διαλείμματα να βρίσκονται μέσα σε εργασία κατά το commit, συμπεριλαμβανομένης άμεσης μετακίνησης περιόδου μεταξύ προγραμμάτων. Το btree_gist εγκαθίσταται από το migration με κατάλληλο database role.
-
-Τα GET /api/admin/schedules και PUT /api/admin/schedules/:target απαιτούν owner. Οι εγγραφές ελέγχουν Origin, σχήμα, μέγεθος και version. Παλιά έκδοση επιστρέφει 409 χωρίς μερική ενημέρωση.
-
-## Δοκιμές και όρια
-`npm test`: περιορισμοί περιόδων, πολλαπλές βάρδιες, ανάπαυση, πρόσβαση, CSRF και stale versions.
-`npm run db:verify-schedules`: πραγματική PostgreSQL με rollback όλων των δοκιμαστικών αλλαγών, SQL exclusion, containment, μετακίνηση βάρδιας, αυτόματο πρόγραμμα νέου εργαζομένου και ασφαλής αποθήκευση.
-
-Η προεπισκόπηση /booking χρησιμοποιεί πλέον την τομή των ωρών κουρείου και εργαζομένου, αφαιρεί διαλείμματα/κλεισίματα και μετατρέπει τις τοπικές ώρες σε στιγμές με ελέγχους DST. Η δημιουργία ραντεβού υποστηρίζεται πλέον στη /booking. Οι εξαιρέσεις ημερομηνιών, άδειες και αργίες καταχωρίζονται πλέον στη /admin/exceptions. Δεν παρουσιάζεται ακόμη ο δημόσιος κατάλογος ως διαθέσιμο ημερολόγιο κρατήσεων.
-
-Το πρόγραμμα αποθηκεύεται ανά εργαζόμενο και φορτώνεται ξανά με την επιλογή του ονόματός του. Η ένδειξη configured ξεχωρίζει την πρώτη συμπλήρωση από ήδη αποθηκευμένο βασικό πρόγραμμα. Οι εξαιρέσεις δεν αλλάζουν τα βασικά προγράμματα.
-
-## Copying a saved business schedule
-Select an employee, use the Copy business schedule button, adjust shifts or breaks and Save for that employee. The copy is an independent snapshot, not a permanent synchronization. Unconfigured active employees are listed in an owner-only setup notice.
-The local master demo also provides `npm run demo:init-schedules`. It verifies the local demo installation identity and initializes only the two named fictional barbers when their schedules are empty, unconfigured and still at version 1. It refuses production installations and preserves configured schedules.
+See [local setup](local-setup.md) for initializing a fictional schedule and [calendar exceptions](calendar-exceptions.md) for specific date changes.

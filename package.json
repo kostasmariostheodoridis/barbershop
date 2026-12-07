@@ -1,6 +1,6 @@
 {
-  "name": "barbershop-master",
-  "version": "0.1.0",
+  "name": "barbershop",
+  "version": "1.0.0",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -39,14 +39,22 @@
     "db:verify-notifications": "node --env-file=.env --import tsx packages/database/src/verify-notifications.ts",
     "db:verify-rescheduling": "node --env-file=.env --import tsx packages/database/src/verify-rescheduling.ts",
     "test:booking-http": "node --env-file=.env --import tsx packages/database/src/verify-booking-http.ts",
-    "demo:init-schedules": "node --env-file=.env --import tsx packages/database/src/initialize-demo-schedules.ts"
+    "demo:init-schedules": "node --env-file=.env --import tsx packages/database/src/initialize-demo-schedules.ts",
+    "lint": "oxlint apps packages scripts",
+    "demo:init": "npm run db:migrate && node --env-file=.env --import tsx packages/database/src/manage.ts demo",
+    "db:verify-employee-access": "node --env-file=.env --import tsx packages/database/src/verify-employee-access.ts",
+    "test:integration": "npm run db:verify && npm run db:verify-services && npm run db:verify-employees && npm run db:verify-schedules && npm run db:verify-exceptions && npm run db:verify-availability && npm run db:verify-bookings && npm run db:verify-calendar && npm run db:verify-rescheduling && npm run db:verify-notifications && npm run db:verify-reminders && npm run test:booking-http && npm run db:verify-employee-access"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "oxlint": "1.97.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
-  }
+  },
+  "description": "Appointment scheduling and business management monorepo for barbershops.",
+  "author": "Konstantinos Theodoridis",
+  "license": "UNLICENSED"
 }

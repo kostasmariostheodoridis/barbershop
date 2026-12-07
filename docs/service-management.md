@@ -1,24 +1,7 @@
-# Διαχείριση υπηρεσιών
+# Service management
 
-Ο ιδιοκτήτης συνδέεται στο /admin/login και βλέπει τον κατάλογο στη ξεχωριστή καρτέλα /admin/services. Η διαχείριση δεν εμφανίζεται στο δημόσιο μενού.
+The owner uses `/admin/services` to create, edit, deactivate and reactivate services. Service prices accept a decimal separator of either comma or period, and are stored as integer euro cents. Each service has a duration in minutes. Inactive services leave the public catalog while remaining available for historical references.
 
-## Χρήση
-- Νέα υπηρεσία: όνομα, διάρκεια σε λεπτά, τιμή σε ευρώ και κατάσταση ενεργοποίησης.
-- Επεξεργασία: πάτησε Επεξεργασία δίπλα στην υπηρεσία, άλλαξε τα στοιχεία και αποθήκευσε.
-- Η τιμή δέχεται 15, 15,50 ή 15.50 και μετατρέπεται ακριβώς σε ακέραια λεπτά ευρώ.
-- Η απενεργοποίηση ζητά επιβεβαίωση και κρύβει την υπηρεσία από τους πελάτες. Η εγγραφή διατηρείται και μπορεί να ενεργοποιηθεί ξανά.
-- Αν η υπηρεσία άλλαξε σε άλλο παράθυρο, η αποθήκευση απορρίπτεται με 409. Πάτησε ξανά Επεξεργασία για τη νεότερη έκδοση.
-- Ο σύνδεσμος Προβολή ιστοσελίδας ανοίγει τη δημόσια καρτέλα σε νέο παράθυρο. Ανανέωσε ήδη ανοιχτή καρτέλα για να δεις τις αλλαγές. Οι ζωντανές ενημερώσεις ακολουθούν σε επόμενη φάση.
+Service changes require owner access and approved origin. Saving the service and its audit entry is atomic. If the record changed after the edit form was opened, the API returns a version conflict and the owner must reopen the current entry. Existing appointments preserve their recorded price and duration.
 
-## Έλεγχοι
-Τα API GET/POST /api/admin/services και PATCH /api/admin/services/:id ελέγχουν συνεδρία και ρόλο owner. Οι αλλαγές απαιτούν το επιτρεπόμενο Origin. Το frontend προωθεί μόνο συγκεκριμένες διαδρομές και περιορίζει το μέγεθος JSON. Zod και SQL περιορισμοί ελέγχουν τα δεδομένα. Η αποθήκευση χρησιμοποιεί παραμέτρους SQL. Δεν υπάρχει endpoint διαγραφής.
-
-Κάθε αλλαγή και η αντίστοιχη εγγραφή στο admin_audit εκτελούνται ατομικά. Το version αυξάνεται με κάθε ενημέρωση, ώστε παλιές φόρμες να μην αντικαθιστούν νεότερα δεδομένα. Τα audit records περιέχουν μόνο στοιχεία υπηρεσίας και τον λογαριασμό που έκανε την αλλαγή.
-
-## Επαλήθευση
-`npm test`: tests πρόσβασης, δημιουργίας/αλλαγής, validation, CSRF και παλιάς έκδοσης, μαζί με τις δοκιμές authentication.
-`npm run db:verify-services`: πραγματική PostgreSQL, δημιουργία, επεξεργασία, επανενεργοποίηση, σύγκρουση version και audit. Τα δικά του δοκιμαστικά δεδομένα αναιρούνται με rollback.
-Επαληθεύτηκε επίσης πραγματική ροή web/API/βάσης για απενεργοποίηση και επανενεργοποίηση μίας φανταστικής υπηρεσίας, με επαναφορά όλων των αρχικών τιμών.
-
-## Επόμενα
-Η ανάθεση υπηρεσιών γίνεται πλέον από την ενότητα Εργαζόμενοι. Τα εβδομαδιαία ωράρια ρυθμίζονται στη /admin/schedules. Δεν έχουν υλοποιηθεί ακόμη κρατήσεις. Η πλήρης οθόνη ανασκόπησης audit ακολουθεί αργότερα.
+Assign services to staff in [employee management](employee-management.md). See the [testing guide](TESTING.md) for database coverage.

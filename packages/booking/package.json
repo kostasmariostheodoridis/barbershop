@@ -1,6 +1,6 @@
 {
   "name": "@barbershop/booking",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
@@ -9,7 +9,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@barbershop/contracts": "0.1.0",
+    "@barbershop/contracts": "1.0.0",
     "@js-temporal/polyfill": "^0.5.1"
-  }
+  },
+  "description": "Timezone-aware scheduling and availability calculations.",
+  "author": "Konstantinos Theodoridis",
+  "license": "UNLICENSED"
 }

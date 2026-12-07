@@ -1,7 +1,7 @@
 {
   "name": "@barbershop/contracts",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "zod": "^4.6.7"
-  }
+  },
+  "description": "Shared runtime validation schemas and TypeScript contracts.",
+  "author": "Konstantinos Theodoridis",
+  "license": "UNLICENSED"
 }

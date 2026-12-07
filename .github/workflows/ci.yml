@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  quality:
+    name: Lint, types, build, tests and audits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - run: npm audit
+      - if: ${{ !cancelled() }}
+        run: npm audit --omit=dev
+
+  integration:
+    name: PostgreSQL 18 and Mailpit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - name: Start isolated demo infrastructure
+        run: |
+          npm run infra:init
+          npm run infra:up
+          npm run infra:check
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --max-time 5 http://127.0.0.1:58025/api/v1/messages > /dev/null
+      - name: Apply migrations and initialize synthetic data
+        run: npm run demo:init
+      - name: Verify database, booking, access, notifications and HTTP streaming
+        run: npm run test:integration
+      - name: Stop the job's isolated services
+        if: ${{ always() && hashFiles('.env') != '' }}
+        run: npm run infra:stop

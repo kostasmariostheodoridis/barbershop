@@ -1,7 +1,7 @@
 {
   "name": "@barbershop/api",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -9,11 +9,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@barbershop/contracts": "^0.1.0",
-    "@barbershop/database": "^0.1.0",
+    "@barbershop/contracts": "1.0.0",
+    "@barbershop/database": "1.0.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.2.2",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"
-  }
+  },
+  "description": "Fastify API for bookings, staff access, calendars, and notifications.",
+  "author": "Konstantinos Theodoridis",
+  "license": "UNLICENSED"
 }

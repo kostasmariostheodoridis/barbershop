@@ -1,54 +1,9 @@
-# Πραγματικές κρατήσεις και προστασία επικαλύψεων
+# Appointment operations
 
-## Πελάτης
-Στη /booking επιλέγει υπηρεσία, κουρέα ή οποιονδήποτε διαθέσιμο, ημερομηνία και ώρα. Συμπληρώνει όνομα, τηλέφωνο και προαιρετικό email και επιβεβαιώνει. Δεν δημιουργεί λογαριασμό και πληρώνει στο κουρείο.
+Customers book one service at a time in `/booking`. A slot requires an assigned, active employee and a saved business and employee schedule. The confirmation shows the service, original price and duration, time in the business timezone and a reference. Payment is handled in the shop.
 
-Ο server επανελέγχει τις τρέχουσες υπηρεσίες, την τιμή/διάρκεια, τις αναθέσεις εργαζομένων, τα ωράρια, τα διαλείμματα, τις εξαιρέσεις, τις πολιτικές και τα πραγματικά ραντεβού. Αν η υπηρεσία άλλαξε, ζητείται ανανέωση αντί για σιωπηρή διαφορετική χρέωση. Αν η ώρα δεσμεύτηκε, επιστρέφει 409.
+The private link opens `/booking/manage`. The URL fragment holds the token and is not included in the initial HTTP request. The management page passes the token as a bearer credential to fetch the current receipt or change options. Customers can move or cancel confirmed appointments within the recorded cutoff. An invalid token returns no receipt. Booking and movement retries reuse the same request ID.
 
-Μετά το commit εμφανίζονται κωδικός, υπηρεσία, κουρέας, ημερομηνία/ώρα, διάρκεια και τιμή. Αν έχει δοθεί email, δημιουργείται μόνιμο job επιβεβαίωσης. Ο worker το παραδίδει μόνο στο τοπικό Mailpit. Αντίστοιχα jobs δημιουργούνται για αλλαγή/ακύρωση· λεπτομέρειες στο notifications.md.
+Owners can add phone or walk-in bookings, review customer and staff details, move or cancel appointments, and record completed or no-show outcomes. The live calendar and appointment snapshots preserve historical price and service information. Customer contacts are matched on exact name and normalized phone. Public booking does not replace existing contact details. Owners can update a customer record from the client directory without rewriting earlier appointment or notification snapshots.
 
-## Ιδιωτικός σύνδεσμος
-Η /booking/manage#token=... δέχεται το token στο fragment, ώστε να μην αποστέλλεται ως URL στον server ή στα request logs. Ο client το στέλνει μόνο με Authorization: Bearer στο fixed same-origin proxy. Η βάση κρατά μόνο το SHA-256 αποτύπωμα. Ο σύνδεσμος αφορά αποκλειστικά ένα ραντεβού και δεν εκθέτει πελατολόγιο, τηλέφωνα ή άλλα ραντεβού.
-
-Το token παράγεται με HMAC από το μοναδικό μυστικό εγκατάστασης, το UUID ραντεβού και το request UUID, ώστε η ίδια επιτυχής υποβολή να επιστρέφει ξανά τον ίδιο σύνδεσμο. Κράτησε σταθερό το εγκατεστημένο μυστικό· μελλοντική rotation απαιτεί σχεδιασμό συμβατότητας για idempotent retries. Δεν μοιραζόμαστε management links σε logs.
-
-Ο πελάτης μπορεί να ακυρώσει πριν από το καταγεγραμμένο cancellation deadline. Αρχική πολιτική: 120 λεπτά πριν από την έναρξη. Η ακύρωση είναι idempotent και ελευθερώνει την ώρα χωρίς διαγραφή ιστορικού. Ο ιδιοκτήτης μπορεί να ακυρώσει μέσω της προστατευμένης διαχείρισης και αργότερα από αυτό το όριο.
-
-## Αλλαγή ραντεβού
-Ο πελάτης χρησιμοποιεί «Αλλαγή ημέρας ή ώρας» στον ίδιο ιδιωτικό σύνδεσμο, πριν από το αποθηκευμένο όριο ακύρωσης. Ο ιδιοκτήτης χρησιμοποιεί «Αλλαγή ώρας» στην ημερήσια λίστα και μπορεί να παρακάμψει το όριο προειδοποίησης. Μπορούν να επιλέξουν άλλη ημέρα ή άλλον κατάλληλο ενεργό κουρέα. Οι ώρες εμφανίζονται σε λίστα διαθεσιμότητας.
-
-Διατηρούνται ο κωδικός, ο ιδιωτικός σύνδεσμος, τα στοιχεία πελάτη και η αρχική τιμή/διάρκεια/υπηρεσία. Η τρέχουσα ενεργή υπηρεσία, οι αναθέσεις, τα ωράρια, οι άδειες και τα buffers επανελέγχονται. Η ίδια η παλιά κράτηση εξαιρείται από τον έλεγχο, ώστε να επιτρέπεται μικρή μετατόπιση με επικάλυψη του προηγούμενου χρόνου. Αν η υπηρεσία έχει απενεργοποιηθεί, απαιτείται επικοινωνία με το κουρείο.
-
-Η μεταφορά είναι μία συναλλαγή: η προηγούμενη θέση ελευθερώνεται μόνο όταν κατοχυρωθεί η νέα. Αποτυχία ή σύγκρουση διατηρεί το προηγούμενο ραντεβού. Το version εμποδίζει παλιά ανοιχτή σελίδα να αντικαταστήσει νεότερη αλλαγή. Request UUID/fingerprint και appointment_mutations εμποδίζουν διπλή μεταφορά σε επανάληψη υποβολής. Το rescheduled event περιέχει παλιά/νέα ώρα και κουρέα για μελλοντικές ειδοποιήσεις. Σε αβέβαιη απόκριση η φόρμα διατηρεί την ίδια πρόθεση για ασφαλή επανάληψη.
-
-## Ιδιοκτήτης
-The owner daily list at /admin/appointments shows appointment details, customer/telephone, employee, service, price and source. It supports manual bookings, cancellation and rescheduling. SSE now refreshes the selected day automatically, with reconnect/full synchronization and 15-second polling fallback while disconnected. See live-calendar.md. Weekly view and employee filters are implemented; see calendar-views.md. Monthly view remains future work.
-
-Online και manual bookings χρησιμοποιούν ακριβώς το ίδιο create service και database constraints. Μόνο authenticated owner μπορεί να χρησιμοποιήσει την trusted manual διαδρομή, με παρακαμπτόμενη ελάχιστη προειδοποίηση (0 λεπτά για τηλεφωνικές/επιτόπιες ανάγκες). Οι υπόλοιποι κανόνες, συμπεριλαμβανομένων των επικαλύψεων, παραμένουν υποχρεωτικοί.
-
-## Βάση και concurrency
-- customers: ελάχιστα στοιχεία, συσχέτιση με ακριβές όνομα/κανονικοποιημένο τηλέφωνο χωρίς αλλαγή επαφών τρίτου από δημόσιο endpoint.
-- appointments: snapshots ονόματος υπηρεσίας/κουρέα, τιμής, διάρκειας, timezone, buffers και πολιτικής ακύρωσης.
-- appointment_services: συσχέτιση/τιμές υπηρεσιών για το ιστορικό. Η τρέχουσα φόρμα δέχεται μία υπηρεσία.
-- appointment_events: persistent created/cancelled/rescheduled events στην ίδια συναλλαγή, για μελλοντικά notifications/live updates.
-
-Κάθε δημιουργία παίρνει transaction-scoped advisory lock πριν από την τελική ανάγνωση. Statement triggers αποκτούν το ίδιο lock για μεταβολές ωραρίων/υπηρεσιών/εργαζομένων/εξαιρέσεων, ώστε να υπάρχει κοινή σειρά εφαρμογής με τις κρατήσεις. Για το μικρό ανεξάρτητο κουρείο αυτό επιλέγει απλή ασφάλεια αντί για μέγιστο παράλληλο throughput.
-
-Ανεξάρτητα από τον application έλεγχο, PostgreSQL GiST exclusion constraint απορρίπτει επικαλυπτόμενα occupied time ranges του ίδιου εργαζομένου. Το διάστημα περιλαμβάνει buffers. Η ακυρωμένη εγγραφή δεν δεσμεύει χρόνο. Διαφορετικοί εργαζόμενοι μπορούν να δεχτούν την ίδια ώρα.
-
-Request UUID + fingerprint δίνουν idempotency: η ίδια υποβολή επιστρέφει το ίδιο ραντεβού, ενώ αλλαγμένο payload με ίδιο UUID απορρίπτεται. Σε αβέβαιη απόκριση ή rate limit η ανοιχτή φόρμα διατηρεί το ίδιο request ID και επιτρέπει επανάληψη της ίδιας πρόθεσης. Με συμπληρωμένο email ο ιδιωτικός σύνδεσμος περιλαμβάνεται και στο τοπικό δοκιμαστικό μήνυμα.
-
-Η ανάγνωση διαθεσιμότητας πλέον διαβάζει πραγματικά occupied appointment intervals. Η δημιουργία πελάτη, ραντεβού, snapshots και event ολοκληρώνεται ατομικά. Η υπάρχουσα τιμή των 16 ευρώ διατηρήθηκε.
-
-## Επαλήθευση
-`npm test`: 55 tests για API, authentication, δικαιώματα, CSRF, rate limits, validation και engine/DST.
-`npm run db:verify-bookings`: δημιουργεί ανεξάρτητη τοπική βάση barbershop_test_<random>, περνά όλα τα migrations, χρησιμοποιεί μόνο φανταστικά fixtures και ελέγχει ταυτόχρονα ίδια ώρα/κουρέα, online/manual σύγκρουση, any-barber assignment, idempotency, snapshots, ακύρωση και direct-SQL overlap rejection.
-`npm run db:verify-rescheduling`: μετά από φρέσκο db:verify-bookings χρησιμοποιεί αποκλειστικά τη δοκιμαστική βάση και ελέγχει μεταφορά, snapshots, σταθερό token, self-overlap, rollback σύγκρουσης, stale version, ταυτόχρονες αλλαγές, owner override και ακύρωση.
-`npm run test:booking-http`: χρησιμοποιεί μόνο την καταγεγραμμένη δοκιμαστική βάση, με sentinel check, ξεχωριστό API/frontend και .next-test artifacts, και ελέγχει πραγματικό HTTP frontend/API/database κύκλο, μαζί με προεπισκόπηση μεταφοράς, αλλαγή ώρας και idempotent επανάληψη. Δεν αλλάζει την κύρια DATABASE_URL. Οι προσωρινοί servers τερματίζονται μετά τον έλεγχο.
-
-Οι δοκιμαστικές βάσεις παραμένουν με φανταστικά δεδομένα, ώστε να μη γίνεται αυτόματη καταστροφική διαγραφή. Καθαρισμός τους απαιτεί έλεγχο στόχου και ρητή έγκριση. Δεν αντιγράφονται ποτέ σε πελάτες.
-
-## Επόμενα και όρια
-Production email provider, προσωπική πρόσβαση εργαζομένων, completed/no-show UI, εβδομαδιαία/μηνιαία προβολή και πλήρες customer/privacy management ακολουθούν. Αλλαγή ωραρίου ή εξαίρεσης δεν ακυρώνει/μετακινεί ήδη επιβεβαιωμένα ραντεβού· ο ιδιοκτήτης ενημερώνεται να ελέγξει το ημερολόγιο. Πριν από δημόσιο deployment απαιτούνται production hardening, verified proxy/rate-limit addressing και persistent distributed throttling όπου χρειάζεται. Όλα παραμένουν τοπικά χωρίς πραγματική αποστολή email ή online πληρωμές.
-
-24-hour reminders are implemented; see the implemented-reminders section in notifications.md for scheduling, cancellation, short-notice behavior and validation.
+The [booking engine](BOOKING_ENGINE.md) describes concurrency and cutoff behavior. See [calendar views](calendar-views.md), [notifications](notifications.md) and [testing](TESTING.md) for related behavior.

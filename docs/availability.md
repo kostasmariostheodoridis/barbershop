@@ -1,34 +1,7 @@
-# Λίστες ωρών και προεπισκόπηση διαθεσιμότητας
+# Availability setup
 
-## Διαχείριση
-Τα πεδία ώρας σε Ωράρια και ολιγόωρες εξαιρέσεις είναι native select controls. Οι επιλογές παρέχονται ανά 30 λεπτά από 07:00 έως 22:00, αλλά μία ήδη αποθηκευμένη ακριβέστερη ώρα διατηρείται. Η λήξη επιλέγεται μετά την έναρξη και οι νέες επιλογές φτάνουν έως 22:00. Στα διαλείμματα οι επιλογές περιορίζονται στις βάρδιες της ίδιας ημέρας. Οι συνολικοί κανόνες επικάλυψης εξακολουθούν να ελέγχονται στον server και στη βάση. Δεν είναι ελεύθερα πεδία πληκτρολόγησης.
+The owner assigns active services to each employee, saves a recurring shop schedule, and saves an independent recurring schedule for each eligible employee. A saved empty schedule represents an intentional closure. Unconfigured staff are excluded from bookable slots.
 
-## Δημόσια προεπισκόπηση
-Από κάθε υπηρεσία ο σύνδεσμος Δες διαθέσιμες ώρες οδηγεί στη /booking?service=<UUID>. Επιλέγονται υπηρεσία, συγκεκριμένος ή οποιοσδήποτε κουρέας, ημερομηνία και ώρα από λίστα. Ίδιες ώρες διαφορετικών εργαζομένων ομαδοποιούνται χωρίς να αποκλείεται ο δεύτερος εργαζόμενος λόγω του πρώτου.
+The public page shows slots for the selected service, date and employee, or combines same-time slots from eligible employees when choosing anyone. Only the administratively configured working hours are visible as availability. Private notes on exceptions stay outside the catalog and availability response.
 
-GET /api/public/booking-context: δημόσιες υπηρεσίες, εργαζόμενοι, ζώνη ώρας και παράθυρο ημερομηνιών.
-GET /api/public/availability?serviceId=...&date=YYYY-MM-DD&employeeId=any|UUID: server-side διαθέσιμες ώρες. Το frontend χρησιμοποιεί fixed public proxy χωρίς cookies. Τα endpoints είναι read-only, no-store και rate-limited.
-
-## Υπολογισμός
-Η μηχανή στο packages/booking:
-- Ελέγχει ενεργή υπηρεσία, ενεργούς εργαζομένους και τις ανατεθειμένες υπηρεσίες τους.
-- Απαιτεί αποθηκευμένο βασικό πρόγραμμα κουρείου και εργαζομένου.
-- Υπολογίζει την τομή ωρών τους και αφαιρεί διαλείμματα και ενεργές εξαιρέσεις ημερομηνιών.
-- Ελέγχει ολόκληρη τη διάρκεια της υπηρεσίας, μαζί με προαιρετικά buffers πριν και μετά.
-- Επιβάλλει ελάχιστη προειδοποίηση και μέγιστο ορίζοντα.
-- Χρησιμοποιεί πραγματικές χρονικές στιγμές και επαναλαμβανόμενους τοπικούς κανόνες, με @js-temporal/polyfill. Ανύπαρκτες ώρες DST δεν εμφανίζονται. Επαναλαμβανόμενες ώρες διατηρούν διαφορετικά UTC instants/offsets και η λίστα τις διακρίνει με offset.
-- Ελέγχει και γειτονικές ημέρες για διάρκεια/περιθώρια πέρα από τα μεσάνυχτα.
-
-Οι αρχικές πολιτικές αποθηκεύονται στη business_settings: notice 60 λεπτά, horizon 60 ημέρες, βήμα έναρξης 15 λεπτά, buffers 0. Η φόρμα επεξεργασίας αυτών των πολιτικών θα προστεθεί αργότερα. Το βήμα 15 λεπτών κρατήσεων διαφέρει από τις επιλογές ανά 30 λεπτά στη ρύθμιση ωραρίων.
-
-## Δεδομένα και συνέπεια
-Το database repository διαβάζει settings, υπηρεσίες, εργαζομένους, προγράμματα και εξαιρέσεις σε ένα repeatable-read snapshot. Δεν επιστρέφει ιδιωτικές σημειώσεις εξαιρέσεων. Κανένα υπάρχον πρόγραμμα δεν συμπληρώνεται αυτόματα ούτε αντικαθίσταται.
-
-Για την τοπική δοκιμή αποθήκευσε το βασικό ωράριο του κουρείου και τουλάχιστον ενός κουρέα, με ανατεθειμένη την υπηρεσία. Μη ρυθμισμένος κουρέας δεν εμφανίζεται ψευδώς ως διαθέσιμος.
-
-## Επαλήθευση
-`npm test`: tests API και pure engine, ωράρια/βάρδιες, υπηρεσίες, εργαζόμενοι, διαλείμματα, άδειες, buffers, occupied intervals, προειδοποίηση/ορίζοντας, DST gaps/folds, διαφορετική ζώνη ώρας και διαστήματα μετά τα μεσάνυχτα. Περιλαμβάνονται tests των επιλογών ώρας και διατήρησης ακριβούς παλιάς τιμής.
-`npm run db:verify-availability`: πραγματική PostgreSQL, πλήρης ανάγνωση αποθηκευμένων κανόνων, άδεια, ολιγόωρο κλείσιμο και ανενεργός εργαζόμενος. Όλες οι δικές του αλλαγές και τα fixtures αναιρούνται με rollback.
-
-## Κρατήσεις
-Η δημιουργία ραντεβού έχει πλέον υλοποιηθεί. Το repository διαβάζει τα πραγματικά occupied intervals από appointments και η δημιουργία επανελέγχει διαθεσιμότητα σε συναλλαγή με database exclusion protection. Δες docs/appointments.md. Η παλιά προεπισκόπηση έγινε κανονική φόρμα κράτησης.
+Availability accounts for the complete service duration, the employee's occupied appointments, buffers, closures, lead time and the date horizon. The booking slot grid and schedule editor's suggested times are independent. The [booking engine](BOOKING_ENGINE.md) explains how actual instants and DST are handled. The [integration tests](TESTING.md) verify persisted rules and exact slot boundaries.

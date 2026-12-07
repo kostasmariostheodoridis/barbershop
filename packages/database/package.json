@@ -1,7 +1,7 @@
 {
   "name": "@barbershop/database",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
@@ -11,10 +11,13 @@
     "@types/pg": "^8.23.1"
   },
   "dependencies": {
-    "@barbershop/booking": "0.1.0",
-    "@barbershop/contracts": "0.1.0",
+    "@barbershop/booking": "1.0.0",
+    "@barbershop/contracts": "1.0.0",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
-  }
+  },
+  "description": "PostgreSQL migrations, transactional repositories, and integration verification.",
+  "author": "Konstantinos Theodoridis",
+  "license": "UNLICENSED"
 }

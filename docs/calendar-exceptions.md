@@ -1,25 +1,5 @@
-# Βασικά προγράμματα και εξαιρέσεις ημερομηνιών
+# Calendar exceptions
 
-## Βασικό πρόγραμμα ανά κουρέα
-Κάθε εργαζόμενος έχει ένα ανεξάρτητο εβδομαδιαίο πρόγραμμα, συνδεδεμένο με το UUID του. Δεν αποθηκεύεται με βάση το εμφανιζόμενο όνομα, οπότε μετονομασία δεν χάνει το πρόγραμμα. Η φόρμα δείχνει το όνομα για σαφήνεια.
-Στα Ωράρια επίλεξε τον εργαζόμενο, συμπλήρωσε το πρόγραμμα και πάτησε Αποθήκευση για: [όνομα]. Κάθε νέα ανάγνωση από τη βάση επιστρέφει το ίδιο πρόγραμμα μέχρι να γίνει ρητή αλλαγή. Το configured ξεχωρίζει το αρχικό κενό πρόγραμμα από πρόγραμμα που αποθηκεύτηκε σκόπιμα, ακόμη κι αν είναι εντελώς κλειστό.
+The owner can create, edit, deactivate or reactivate exceptions in `/admin/exceptions`. Holidays apply to the whole shop. Leave applies to one employee. An exceptional closure may apply to either. All-day ranges include both dates. Partial closures apply to one local date with a start and end time. Overlapping exceptions are allowed and availability subtracts their union.
 
-## Αργίες, άδειες και κλεισίματα
-Στη /admin/exceptions ο ιδιοκτήτης δημιουργεί:
-- Αργία για ολόκληρο το κουρείο.
-- Άδεια για συγκεκριμένο εργαζόμενο.
-- Έκτακτο κλείσιμο για το κουρείο ή έναν εργαζόμενο.
-
-Υποστηρίζονται ολοήμερες εξαιρέσεις από ημερομηνία έως ημερομηνία, με συμπερίληψη και των δύο ημερών. Για μερική ημέρα οι ώρες έναρξης/λήξης αφορούν μία ημερομηνία στην τοπική ζώνη ώρας του κουρείου. Για περισσότερες μερικές ημέρες δημιουργούνται χωριστές εγγραφές. Οι αργίες εισάγονται από τον ιδιοκτήτη· δεν υπάρχει αυτόματη εισαγωγή εθνικού ημερολογίου ή ετήσια επανάληψη.
-
-Οι εξαιρέσεις αποθηκεύονται στη calendar_exceptions, χωριστά από weekly_schedules/weekly_schedule_periods. Δεν αλλάζουν το βασικό ωράριο. Υπάρχει επεξεργασία και ακύρωση μέσω ενεργής/ανενεργής κατάστασης, με δυνατότητα επανενεργοποίησης, χωρίς endpoint διαγραφής. Οι επικαλυπτόμενες εξαιρέσεις επιτρέπονται: η μηχανή διαθεσιμότητας θα αφαιρεί την ένωσή τους.
-
-## Έλεγχοι
-Συνεδρία owner, έλεγχος Origin, bounded JSON, Zod validation, SQL CHECK/FK constraints και version-based conflict rejection. Κάθε δημιουργία/αλλαγή και audit καταγράφονται ατομικά. Οι σημειώσεις εξαιρέσεων παραμένουν ιδιωτικές· δεν εκτίθενται από το δημόσιο API καταλόγου.
-
-`npm test`: μορφή ημερομηνιών και δίσεκτα έτη, ημερομηνίες λήξης, αντιστοίχιση άδειας/αργίας με στόχο, ολοήμερη/μερική ημέρα, authorization, CSRF, αποθήκευση και stale versions.
-`npm run db:verify-exceptions`: πραγματική PostgreSQL, αργία, πολυήμερη άδεια, μερικό κλείσιμο, ακύρωση, rollback ασύμβατων πεδίων, audit και έλεγχος ότι τα βασικά προγράμματα δεν άλλαξαν. Όλα τα δικά του δοκιμαστικά δεδομένα αναιρούνται.
-`npm run db:verify-schedules`: περιλαμβάνει επαναφόρτωση αποθηκευμένου προσωπικού προγράμματος από νέα ανάγνωση βάσης και έλεγχο ότι άλλοι εργαζόμενοι διατηρούν το δικό τους πρόγραμμα.
-
-## Τρέχον όριο
-Οι εξαιρέσεις και τα ωράρια αποθηκεύονται και είναι έτοιμα για την επόμενη φάση. Η /booking υπολογίζει διαθέσιμες ώρες με τις εξαιρέσεις. Δεν υλοποιήθηκαν ακόμη δημιουργία ραντεβού ή έλεγχος επιπτώσεων πάνω σε υπάρχοντα ραντεβού. Αυτά δεν παρουσιάζονται ως ολοκληρωμένα.
+Exceptions are stored independently from weekly schedules and do not rewrite existing appointments. There is no automatic national holiday import or recurring annual holiday schedule. Owner access, origin validation, schema checks and optimistic versions protect updates. Changes and audit records commit together. See [weekly schedules](weekly-schedules.md) and the [booking engine](BOOKING_ENGINE.md).
