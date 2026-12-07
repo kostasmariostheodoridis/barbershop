@@ -1,0 +1,6 @@
+{
+  "plugins": ["typescript", "react"],
+  "categories": { "correctness": "error" },
+  "rules": { "react/set-state-in-effect": "warn" },
+  "ignorePatterns": ["**/.next*/**", "**/next-env.d.ts", "**/.local/**"]
+}

@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
 export function useLiveAppointments(refresh:()=>void){
- const callback=useRef(refresh);callback.current=refresh;
+ const callback=useRef(refresh);
+ useEffect(()=>{callback.current=refresh;},[refresh]);
  const [status,setStatus]=useState<'connecting'|'live'|'reconnecting'|'paused'>('connecting');
  useEffect(()=>{
   let source:EventSource|null=null;let authorized=true;

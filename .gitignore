@@ -21,3 +21,22 @@ uploads/
 .local/
 
 .next-test/
+
+# Local data and credentials
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.pgdump
+*.backup
+*.bak
+*.sql.zst
+*.dump.gz
+owner-credentials.txt
+*.pem
+*.key

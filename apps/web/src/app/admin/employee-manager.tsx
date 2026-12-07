@@ -11,17 +11,19 @@ export default function EmployeeManager() {
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  async function load() {
-    setLoading(true);
-    try {
-      const [staffResponse, servicesResponse] = await Promise.all([fetch('/api/admin/employees', { cache: 'no-store' }), fetch('/api/admin/services', { cache: 'no-store' })]);
+  function load() {
+    return Promise.all([fetch('/api/admin/employees', { cache: 'no-store' }), fetch('/api/admin/services', { cache: 'no-store' })]).then(async ([staffResponse, servicesResponse]) => {
       if (staffResponse.status === 401 || servicesResponse.status === 401) { window.location.assign('/admin/login'); return; }
       if (!staffResponse.ok || !servicesResponse.ok) throw new Error('Load failed');
       const staff = adminEmployeeSchema.array().parse((await staffResponse.json()).employees);
       const catalog = adminServiceSchema.array().parse((await servicesResponse.json()).services);
       setEmployees(staff); setServices(catalog);
-    } catch { setError('Δεν φορτώθηκαν τα στοιχεία της ομάδας. Δοκίμασε ξανά.'); }
-    finally { setLoading(false); }
+    }).catch(() => { setError('Δεν φορτώθηκαν τα στοιχεία της ομάδας. Δοκίμασε ξανά.'); })
+      .finally(() => setLoading(false));
+  }
+  function reload() {
+    setLoading(true);
+    return load();
   }
   useEffect(() => { void load(); }, []);
   function edit(employee: AdminEmployee) {
@@ -43,10 +45,10 @@ export default function EmployeeManager() {
       const data = await response.json();
       if (!response.ok) {
         setError(response.status === 409 ? 'Τα στοιχεία άλλαξαν σε άλλη σελίδα. Πάτησε ξανά «Επεξεργασία» για τη νεότερη έκδοση.' : data.message ?? 'Η αποθήκευση απέτυχε.');
-        if (response.status === 409 || response.status === 400) await load();
+        if (response.status === 409 || response.status === 400) await reload();
         return;
       }
-      reset(); await load(); setNotice('Ο εργαζόμενος και οι υπηρεσίες του αποθηκεύτηκαν.');
+      reset(); await reload(); setNotice('Ο εργαζόμενος και οι υπηρεσίες του αποθηκεύτηκαν.');
     } catch { setError('Δεν ήταν δυνατή η αποθήκευση. Έλεγξε τον κατάλογο πριν δοκιμάσεις ξανά.'); }
     finally { setPending(false); }
   }
@@ -58,7 +60,7 @@ export default function EmployeeManager() {
     <p>Πρόσθεσε κουρείς και επίλεξε ποιες υπηρεσίες προσφέρει ο καθένας. Η απενεργοποίηση διατηρεί τα στοιχεία τους.</p>
     <div className="manager-grid"><div>
       {loading ? <p role="status">Φόρτωση εργαζομένων…</p> : employees.length ? <ul className="service-list">{employees.map(employee => <li key={employee.id}><div><h3>{employee.name}</h3><p>{employee.serviceIds.length ? employee.serviceIds.map(id => services.find(s => s.id === id)?.name ?? 'Υπηρεσία').join(' · ') : 'Δεν έχουν ανατεθεί υπηρεσίες'}</p><span className={employee.active ? 'status-active' : 'status-inactive'}>{employee.active ? 'Ενεργός' : 'Ανενεργός'}</span></div><button type="button" className="secondary-button" disabled={pending} onClick={() => edit(employee)} aria-label={`Επεξεργασία εργαζομένου: ${employee.name}`}>Επεξεργασία</button></li>)}</ul> : <p>Δεν υπάρχουν ακόμη εργαζόμενοι. Πρόσθεσε τον πρώτο από τη φόρμα.</p>}
-      <button className="secondary-button" disabled={pending || loading} onClick={() => { setError(''); void load(); }}>Ανανέωση εργαζομένων και υπηρεσιών</button>
+      <button className="secondary-button" disabled={pending || loading} onClick={() => { setError(''); void reload(); }}>Ανανέωση εργαζομένων και υπηρεσιών</button>
     </div><form className="auth-form service-form" onSubmit={save}>
       <h3>{editing ? 'Επεξεργασία εργαζομένου' : 'Νέος εργαζόμενος'}</h3>
       <label htmlFor="employee-name">Όνομα εργαζομένου</label><input id="employee-name" value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} required maxLength={120} disabled={pending} />

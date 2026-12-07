@@ -17,16 +17,18 @@ export default function ExceptionManager() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  async function load() {
-    setLoading(true);
-    try {
-      const [response, people] = await Promise.all([fetch('/api/admin/exceptions', { cache: 'no-store' }), fetch('/api/admin/employees', { cache: 'no-store' })]);
+  function load() {
+    return Promise.all([fetch('/api/admin/exceptions', { cache: 'no-store' }), fetch('/api/admin/employees', { cache: 'no-store' })]).then(async ([response, people]) => {
       if (response.status === 401 || people.status === 401) { window.location.assign('/admin/login'); return; }
       if (!response.ok || !people.ok) throw new Error('Load failed');
       setEntries(calendarExceptionSchema.array().parse((await response.json()).exceptions));
       setEmployees(adminEmployeeSchema.array().parse((await people.json()).employees));
-    } catch { setError('Οι εξαιρέσεις δεν φορτώθηκαν. Δοκίμασε ξανά.'); }
-    finally { setLoading(false); }
+    }).catch(() => { setError('Οι εξαιρέσεις δεν φορτώθηκαν. Δοκίμασε ξανά.'); })
+      .finally(() => setLoading(false));
+  }
+  function reload() {
+    setLoading(true);
+    return load();
   }
   useEffect(() => { void load(); }, []);
   function edit(entry: CalendarException) {
@@ -46,8 +48,8 @@ export default function ExceptionManager() {
       });
       if (response.status === 401) { window.location.assign('/admin/login'); return; }
       const result = await response.json();
-      if (!response.ok) { setError(result.message ?? 'Η αποθήκευση απέτυχε.'); if (response.status === 409) await load(); return; }
-      reset(); await load(); setNotice('Η εξαίρεση αποθηκεύτηκε. Το βασικό εβδομαδιαίο πρόγραμμα παραμένει ίδιο.');
+      if (!response.ok) { setError(result.message ?? 'Η αποθήκευση απέτυχε.'); if (response.status === 409) await reload(); return; }
+      reset(); await reload(); setNotice('Η εξαίρεση αποθηκεύτηκε. Το βασικό εβδομαδιαίο πρόγραμμα παραμένει ίδιο.');
     } catch { setError('Η αποθήκευση δεν επιβεβαιώθηκε. Ανανέωσε τη λίστα πριν δοκιμάσεις ξανά.'); }
     finally { setPending(false); }
   }
@@ -57,7 +59,7 @@ export default function ExceptionManager() {
     <div className="manager-grid"><div>
       <label className="filter-label" htmlFor="exception-filter">Προβολή εξαιρέσεων</label><select id="exception-filter" className="form-select" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Όλες οι εξαιρέσεις</option>{options}</select>
       {loading ? <p role="status">Φόρτωση εξαιρέσεων…</p> : entries.filter(entry => filter === 'all' || entry.target === filter).length ? <ul className="service-list exception-list">{entries.filter(entry => filter === 'all' || entry.target === filter).map(entry => <li key={entry.id}><div><h3>{kinds[entry.kind]} — {entry.target === 'business' ? 'Κουρείο' : entry.targetName}</h3><p>{date(entry.startDate)}{entry.startDate !== entry.endDate && ` έως ${date(entry.endDate)} (και οι δύο ημέρες)`}</p><p>{entry.allDay ? 'Ολόκληρη ημέρα' : `${time(entry.startMinute)}–${time(entry.endMinute)}`}</p>{entry.reason && <p>{entry.reason}</p>}<span className={entry.active ? 'status-active' : 'status-inactive'}>{entry.active ? 'Ενεργή' : 'Ακυρωμένη'}</span></div><button className="secondary-button" type="button" disabled={pending} onClick={() => edit(entry)} aria-label={`Επεξεργασία εξαίρεσης ${entry.targetName} ${entry.startDate}`}>Επεξεργασία</button></li>)}</ul> : <p>Δεν υπάρχουν καταχωρισμένες εξαιρέσεις για αυτή την επιλογή.</p>}
-      <button className="secondary-button" type="button" disabled={pending || loading} onClick={() => { setError(''); void load(); }}>Ανανέωση λίστας</button>
+      <button className="secondary-button" type="button" disabled={pending || loading} onClick={() => { setError(''); void reload(); }}>Ανανέωση λίστας</button>
     </div><form className="auth-form service-form" onSubmit={save}><h3>{editing ? 'Επεξεργασία εξαίρεσης' : 'Νέα εξαίρεση'}</h3>
       <label htmlFor="exception-target">Αφορά</label><select id="exception-target" className="form-select" value={form.target} disabled={pending || loading} onChange={event => setForm({ ...form, target: event.target.value, kind: form.kind === 'closure' ? 'closure' : event.target.value === 'business' ? 'holiday' : 'leave' })}>{options}</select>
       <label htmlFor="exception-kind">Είδος</label><select id="exception-kind" className="form-select" value={form.kind} disabled={pending} onChange={event => setForm({ ...form, kind: event.target.value as typeof form.kind })}>{form.target === 'business' ? <option value="holiday">Αργία</option> : <option value="leave">Άδεια</option>}<option value="closure">Έκτακτο κλείσιμο</option></select>

@@ -11,15 +11,17 @@ export default function ServiceManager() {
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  async function load() {
-    setLoading(true);
-    try {
-      const response = await fetch('/api/admin/services', { cache: 'no-store' });
+  function load() {
+    return fetch('/api/admin/services', { cache: 'no-store' }).then(async (response) => {
       if (response.status === 401) { window.location.assign('/admin/login'); return; }
       if (!response.ok) throw new Error('Ο κατάλογος δεν φορτώθηκε. Δοκίμασε ξανά.');
       const data = await response.json(); setServices(adminServiceSchema.array().parse(data.services));
-    } catch { setError('Ο κατάλογος δεν φορτώθηκε. Δοκίμασε ξανά.'); }
-    finally { setLoading(false); }
+    }).catch(() => { setError('Ο κατάλογος δεν φορτώθηκε. Δοκίμασε ξανά.'); })
+      .finally(() => setLoading(false));
+  }
+  function reload() {
+    setLoading(true);
+    return load();
   }
   useEffect(() => { void load(); }, []);
   function edit(service: AdminService) {
@@ -45,10 +47,10 @@ export default function ServiceManager() {
       const data = await response.json();
       if (!response.ok) {
         setError(response.status === 409 ? 'Η υπηρεσία άλλαξε σε άλλη σελίδα. Πάτησε ξανά «Επεξεργασία» για να φορτώσεις τη νεότερη έκδοση.' : data.message ?? 'Η αποθήκευση απέτυχε.');
-        if (response.status === 409) await load();
+        if (response.status === 409) await reload();
         return;
       }
-      reset(); await load(); setNotice('Η υπηρεσία αποθηκεύτηκε. Ο δημόσιος κατάλογος έχει ενημερωθεί.');
+      reset(); await reload(); setNotice('Η υπηρεσία αποθηκεύτηκε. Ο δημόσιος κατάλογος έχει ενημερωθεί.');
     } catch { setError('Δεν ήταν δυνατή η αποθήκευση. Έλεγξε τον κατάλογο πριν δοκιμάσεις ξανά.'); }
     finally { setPending(false); }
   }
@@ -57,7 +59,7 @@ export default function ServiceManager() {
     <p>Διαχειρίσου τις τιμές και τις διάρκειες. Οι ανενεργές υπηρεσίες διατηρούνται, αλλά δεν εμφανίζονται στους πελάτες.</p>
     <div className="manager-grid"><div>
       {loading ? <p role="status">Φόρτωση υπηρεσιών…</p> : services.length ? <ul className="service-list">{services.map(service => <li key={service.id}><div><h3>{service.name}</h3><p>{service.durationMinutes} λεπτά · {money.format(service.priceCents / 100)}</p><span className={service.active ? 'status-active' : 'status-inactive'}>{service.active ? 'Ενεργή' : 'Ανενεργή'}</span></div><button type="button" className="secondary-button" disabled={pending} onClick={() => edit(service)} aria-label={`Επεξεργασία: ${service.name}`}>Επεξεργασία</button></li>)}</ul> : <p>Δεν υπάρχουν ακόμη υπηρεσίες. Πρόσθεσε την πρώτη από τη φόρμα.</p>}
-      <button className="secondary-button" disabled={pending || loading} onClick={() => { setError(''); void load(); }}>Ανανέωση καταλόγου</button>
+      <button className="secondary-button" disabled={pending || loading} onClick={() => { setError(''); void reload(); }}>Ανανέωση καταλόγου</button>
     </div><form className="auth-form service-form" onSubmit={save}>
       <h3>{editing ? 'Επεξεργασία υπηρεσίας' : 'Νέα υπηρεσία'}</h3>
       <label htmlFor="service-name">Όνομα υπηρεσίας</label><input id="service-name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required maxLength={120} disabled={pending} />

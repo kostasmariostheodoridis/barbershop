@@ -25,18 +25,20 @@ export default function ScheduleManager() {
     const draft = drafts(schedule.periods);
     setTarget(schedule.target); setVersion(schedule.version); setRows(draft); setBaseline(JSON.stringify(draft));
   }
-  async function load(selected: string) {
-    setLoading(true);
-    try {
-      const response = await fetch('/api/admin/schedules', { cache: 'no-store' });
+  function load(selected: string) {
+    return fetch('/api/admin/schedules', { cache: 'no-store' }).then(async (response) => {
       if (response.status === 401) { window.location.assign('/admin/login'); return; }
       if (!response.ok) throw new Error('Load failed');
       const data = schedulesSchema.parse(await response.json());
       setSchedules(data.schedules); setTimezone(data.timezone);
       const schedule = data.schedules.find(s => s.target === selected) ?? data.schedules[0];
       if (schedule) select(schedule);
-    } catch { setError('Τα ωράρια δεν φορτώθηκαν. Δοκίμασε ξανά.'); }
-    finally { setLoading(false); }
+    }).catch(() => { setError('Τα ωράρια δεν φορτώθηκαν. Δοκίμασε ξανά.'); })
+      .finally(() => setLoading(false));
+  }
+  function reload(selected: string) {
+    setLoading(true);
+    return load(selected);
   }
   useEffect(() => { void load('business'); }, []);
   function switchTarget(next: string) {
@@ -78,7 +80,7 @@ export default function ScheduleManager() {
       if (response.status === 401) { window.location.assign('/admin/login'); return; }
       const data = await response.json();
       if (!response.ok) { setError(data.message ?? 'Η αποθήκευση απέτυχε.'); return; }
-      await load(target); setNotice(`Αποθηκεύτηκε το βασικό πρόγραμμα για: ${selectedName}. Θα φορτώνεται κάθε φορά που επιλέγεις το ίδιο όνομα.`);
+      await reload(target); setNotice(`Αποθηκεύτηκε το βασικό πρόγραμμα για: ${selectedName}. Θα φορτώνεται κάθε φορά που επιλέγεις το ίδιο όνομα.`);
     } catch { setError('Η αποθήκευση δεν επιβεβαιώθηκε. Φόρτωσε το αποθηκευμένο ωράριο πριν δοκιμάσεις ξανά.'); }
     finally { setPending(false); }
   }
@@ -92,7 +94,7 @@ export default function ScheduleManager() {
       <label htmlFor="schedule-target">Ποιανού το ωράριο θέλεις να αλλάξεις;</label>
       <select id="schedule-target" value={target} onChange={event => switchTarget(event.target.value)} disabled={pending || loading}>{schedules.map(schedule => <option key={schedule.target} value={schedule.target}>{schedule.target === 'business' ? `Κουρείο — ${schedule.name}` : `${schedule.name}${!schedule.active ? ' (ανενεργός)' : ''}`}</option>)}</select>
       <div className="schedule-identity"><h3>Βασικό πρόγραμμα: {selectedName}</h3><p>{selectedSchedule?.configured ? 'Υπάρχει αποθηκευμένο βασικό πρόγραμμα. Φορτώνεται αυτόματα για αυτό το όνομα και ισχύει κάθε εβδομάδα μέχρι να το αλλάξεις.' : 'Δεν έχει αποθηκευτεί ακόμη βασικό πρόγραμμα για αυτό το όνομα. Συμπλήρωσε τις ώρες και πάτησε Αποθήκευση.'}</p><p>Για άδεια ή κλείσιμο σε συγκεκριμένη ημερομηνία χρησιμοποίησε την καρτέλα <a href="/admin/exceptions">Αργίες &amp; άδειες</a>. Το βασικό πρόγραμμα θα διατηρηθεί.</p></div>
-      <div className="schedule-actions">{target !== 'business' && <button type="button" className="secondary-button" disabled={pending || loading || !schedules.find(schedule => schedule.target === 'business')?.configured} onClick={copyBusiness}>Αντιγραφή ωραρίου κουρείου</button>}<button type="button" className="secondary-button" disabled={pending || loading} onClick={example}>Χρήση ενδεικτικού ωραρίου</button><button type="button" className="secondary-button" disabled={pending || loading} onClick={() => { if (!dirty || window.confirm('Να φορτωθεί το αποθηκευμένο ωράριο και να απορριφθούν οι αλλαγές της φόρμας;')) { setError(''); setNotice(''); void load(target); } }}>Φόρτωση αποθηκευμένου ωραρίου</button></div>
+      <div className="schedule-actions">{target !== 'business' && <button type="button" className="secondary-button" disabled={pending || loading || !schedules.find(schedule => schedule.target === 'business')?.configured} onClick={copyBusiness}>Αντιγραφή ωραρίου κουρείου</button>}<button type="button" className="secondary-button" disabled={pending || loading} onClick={example}>Χρήση ενδεικτικού ωραρίου</button><button type="button" className="secondary-button" disabled={pending || loading} onClick={() => { if (!dirty || window.confirm('Να φορτωθεί το αποθηκευμένο ωράριο και να απορριφθούν οι αλλαγές της φόρμας;')) { setError(''); setNotice(''); void reload(target); } }}>Φόρτωση αποθηκευμένου ωραρίου</button></div>
       <div className="weekly-grid">{days.map((day, index) => {
         const weekday = index + 1; const entries = rows.filter(row => row.weekday === weekday);
         return <fieldset key={day} className="day-schedule" disabled={pending || loading}><legend>{day}</legend>

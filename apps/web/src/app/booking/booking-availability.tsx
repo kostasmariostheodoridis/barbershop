@@ -31,7 +31,7 @@ export default function BookingAvailability({ context, initialService, mode = 'o
         if (!response.ok) { if (!controller.signal.aborted) setError(typeof data.message === 'string' ? data.message : 'Οι διαθέσιμες ώρες δεν φορτώθηκαν.'); return; }
         const available = availabilitySchema.parse(data);
         if (!controller.signal.aborted) setSlots(available.slots);
-      } catch (error) {
+      } catch {
         if (!controller.signal.aborted) setError('Οι διαθέσιμες ώρες δεν φορτώθηκαν. Δοκίμασε ξανά.');
       } finally { if (!controller.signal.aborted) setLoading(false); }
     })();
